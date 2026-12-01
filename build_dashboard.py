@@ -130,7 +130,8 @@ def offline_html(site):
     page = re.sub(r"""<link\b[^>]*?href=["'](?P<path>[^"'?#]+\.css)(?:\?[^"']*)?["'][^>]*>""", stylesheet, page, flags=re.I)
     page = local_assets(page)
     if (site / "rg3_experiment.py").is_file():
-        page = page.replace('href="rg3_experiment.py"', 'href="' + data_url("rg3_experiment.py") + '"')
+        page = re.sub(r'href="rg3_experiment\.py(?:\?[^"]*)?"',
+                      lambda _: 'href="' + data_url("rg3_experiment.py") + '"', page)
     page = page.replace("</body>", "\n".join(scripts) + "\n</body>")
     target = site / OFFLINE
     target.write_text(page, encoding="utf-8")

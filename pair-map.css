@@ -1,0 +1,16 @@
+.pair-network {--left-ink:#bb9aff;--right-ink:#77e7ff;color:#edf4ff;width:100%;isolation:isolate}
+.pair-headings {display:grid;grid-template-columns:31% 38% 31%;margin:0 0 9px;text-align:center;font-size:13px;font-weight:650;letter-spacing:.015em}
+.pair-headings span:first-child {color:var(--left-ink)}.pair-headings span:last-child {color:var(--right-ink)}
+.pair-bed {position:relative;height:calc(18px + var(--pair-rows)*35px);min-height:200px;max-height:335px;overflow:hidden;background:radial-gradient(ellipse at 50% 50%,#15335930,transparent 58%);border-top:1px solid #1b293a}
+.pair-bed svg {position:absolute;inset:0;width:100%;height:100%}
+.pair-edge {fill:none;stroke-width:1.35;transition:opacity .2s,stroke-width .2s}.pair-text-edge {stroke:#a482ed}.pair-image-edge {stroke:#45d8f2}.pair-hit {opacity:.72}.pair-miss {stroke-dasharray:3.5 4;opacity:.34}
+.pair-edge.pair-emphasis {opacity:1;stroke-width:2.3}.pair-emphasis.pair-text-edge {filter:drop-shadow(0 0 3px #8461dc)}.pair-emphasis.pair-image-edge {filter:drop-shadow(0 0 3px #32b7d8)}
+.pair-outcome,.pair-product {position:absolute;transform:translate(-50%,-50%);border:1px solid #3e4c65;border-radius:6px;font-variant-numeric:tabular-nums}
+.pair-outcome {background:#0b1220;display:flex;align-items:center;justify-content:center;gap:7px;padding:6px 11px;font-size:13px;line-height:1.35}
+.pair-outcome i {width:5px;height:5px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.pair-text-outcome {left:15.5%;color:var(--left-ink);border-color:#594479}.pair-image-outcome{left:84.5%;color:var(--right-ink);border-color:#275c70}
+.pair-outcome.is-missed {color:#b3bfd2}.pair-outcome.is-missed i {border:1px solid currentColor;background:transparent;box-shadow:none}
+.pair-product {left:50%;padding:5px 18px;font:inherit;font-size:12px;line-height:1.2;font-weight:600;cursor:pointer;background:#111a2c;color:#d0dcee;white-space:nowrap}
+.pair-product[aria-pressed=true],.pair-product:hover,.pair-product:focus-visible {background:#1f2b44;border-color:#a7aeed;color:white;box-shadow:0 0 11px #727bdd38}
+@media(max-width:580px){.pair-headings{font-size:12px}.pair-outcome {font-size:11px;gap:4px;padding:5px}.pair-outcome i{width:4px;height:4px}.pair-product {padding:5px 9px;font-size:11px}.pair-bed{min-height:175px;height:calc(12px + var(--pair-rows)*31px)}}
+@media(prefers-reduced-motion:reduce){.pair-edge{transition:none}}

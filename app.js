@@ -27,9 +27,10 @@
     pass: ["텍스트 양품 예측", row => !row.s],
     all: candidates.all
   };
+  const outcomeLabels = {tp:"불량 검출", fn:"불량 놓침", fp:"양품 오경보", tn:"양품 정답"};
   const state = {
     view: "text", mode: "performance", imputer: "median", split: "random", model: "mlp",
-    image: "cnn", metric: "detected", caseFilter: "actual", caseId: null,
+    image: "cnn", metric: "detected", caseFilter: "actual", caseId: null, caseOutcome: null,
     sampleFilter: "text", sampleId: null, raw: null, edited: false, reveal: false
   };
   const countsByRun = new WeakMap();
@@ -118,14 +119,18 @@
   function renderModels() {
     const textMode = state.view === "text";
     const run = textMode ? sr() : vr();
-    const {tp, fp, fn} = counts(run);
-    $("active-model").textContent = textMode ? textModels[state.model] + " · " + imputers[state.imputer] + " 대치" : imageModels[state.image] + " · 외관 이미지";
-    $("caught").textContent = tp; $("bad-count").textContent = tp + fn;
-    $("flagged").textContent = (tp + fp) + "개"; $("false-alarm").textContent = fp + "개";
-    const ref = rows.find(r => textMode ? r.truth && r.s : r.truth && r.v) || rows.find(r => r.truth) || rows[0];
-    const src = vision.products[ref.id].image;
-    if ($("hero-image").getAttribute("src") !== src) $("hero-image").src = src;
-    $("hero-image").alt = displayId(ref.id) + "의 RG3 RH 합성 외관 이미지";
+    const {tp, fn} = counts(run);
+    window.RG3Flow.render({
+      view: state.view, run, features: sensor.features,
+      modelLabel: textMode ? textModels[state.model] : imageModels[state.image],
+      imputerLabel: textMode ? imputers[state.imputer] : "", splitLabel: splits[state.split],
+      onOutcome: key => {
+        if (!Object.hasOwn(outcomeLabels, key)) return;
+        state.caseOutcome = {view: textMode ? "text" : "image", key};
+        state.caseId = null;
+        location.hash = "products";
+      }
+    });
     $("cohort").textContent = splits[state.split] + " · 시험 " + rows.length + "개 중 불량 " + (tp + fn) + "개";
     $("metric-name").textContent = metrics[state.metric][0];
     $("metric-definition").textContent = metrics[state.metric][1];
@@ -180,30 +185,36 @@
     const actual = rows.filter(r => r.truth);
     const matched = actual.filter(r => r.s && r.v).length, images = actual.filter(r => r.v).length;
     $("match-note").textContent = "이미지가 검출한 실제 불량 " + images + "개 중 텍스트 모델도 검출한 제품 " + matched + "개";
-    const wrap = element("div", "match-grid");
-    const labels = element("div", "match-col match-labels");
-    labels.append(element("span", "", "제품"), element("span", "", "텍스트"), element("span", "", "이미지")); wrap.append(labels);
-    actual.forEach(r => {
-      const b = button(displayId(r.id) + " · 텍스트 " + (r.s ? "검출" : "미검출") + " · 이미지 " + (r.v ? "검출" : "미검출"), "", () => {
-        state.caseFilter = "actual"; state.caseId = r.id; renderProducts();
-      }, state.caseId === r.id);
-      b.className = "match-col match-product";
-      b.append(element("span", "match-number", displayId(r.id).slice(-3)));
-      [r.s, r.v].forEach(hit => b.append(element("span", hit ? "match-hit" : "match-miss", hit ? "검출" : "미검출")));
-      wrap.append(b);
+    window.RG3PairMap.render($("match-map"), actual, state.caseId, displayId, id => {
+      state.caseOutcome = null; state.caseFilter = "actual"; state.caseId = id;
+      renderProducts();
+      $("match-map").querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
     });
-    $("match-map").replaceChildren(wrap);
   }
   function renderProducts() {
-    caseRows = rows.filter(candidates[state.caseFilter][1]);
+    const outcome = state.caseOutcome;
+    caseRows = rows.filter(outcome ? r => {
+      const predicted = outcome.view === "text" ? r.s : r.v;
+      const key = r.truth ? (predicted ? "tp" : "fn") : (predicted ? "fp" : "tn");
+      return key === outcome.key;
+    } : candidates[state.caseFilter][1]);
     if (!caseRows.some(r => state.caseId === r.id)) state.caseId = caseRows[0]?.id || null;
     renderMatchMap();
     const filters = Object.entries(candidates).map(([key, [title, accepts]]) => {
       const count = rows.filter(accepts).length;
-      const b = button(title + " " + count + "개", title, () => {state.caseFilter = key; state.caseId = null; renderProducts();}, state.caseFilter === key);
+      const b = button(title + " " + count + "개", title, () => {state.caseOutcome = null; state.caseFilter = key; state.caseId = null; renderProducts();}, !outcome && state.caseFilter === key);
       b.dataset.caseFilter = key;
       b.append(element("b", "", count)); return b;
     });
+    if (outcome) {
+      const label = (outcome.view === "text" ? "텍스트 · " : "이미지 · ") + outcomeLabels[outcome.key];
+      const pill = button(label + " 필터 해제", label, () => {
+        state.caseOutcome = null; state.caseFilter = "all"; renderProducts();
+        $("case-filters").querySelector('[aria-pressed="true"]')?.focus();
+      }, true);
+      pill.dataset.outcomeFilter = outcome.key;
+      pill.append(element("b", "", caseRows.length), element("span", "", "×")); filters.push(pill);
+    }
     $("case-filters").replaceChildren(...filters);
     $("case-id").replaceChildren(...caseRows.map(r => new Option(displayId(r.id), r.id)));
     $("case-id").disabled = !caseRows.length;
@@ -338,6 +349,11 @@
     state.view = Object.hasOwn(titles, hash) ? hash : "text";
     if (hash === "simulate") state.mode = "predict";
     renderPage();
+    if (state.view === "products" && state.caseOutcome) {
+      const filter = $("case-filters").querySelector("[data-outcome-filter]");
+      filter?.focus({preventScroll:true});
+      filter?.scrollIntoView({block:"center"});
+    }
   }
   function init() {
     if (!sensor?.runs?.length || !vision?.runs?.length || !window.RG3Predict) throw Error("실험 결과 또는 예측 모듈을 읽을 수 없습니다.");

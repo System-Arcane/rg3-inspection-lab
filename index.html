@@ -3,18 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#172923">
+  <meta name="theme-color" content="#050811">
   <title>AI 응용제조 3팀 · 사출 외관 불량 예측</title>
-  <link rel="stylesheet" href="styles.css?v=team3">
-  <link rel="stylesheet" href="line.css?v=team3">
-  <link rel="stylesheet" href="analysis.css?v=team3">
+  <link rel="stylesheet" href="styles.css?v=signal">
+  <link rel="stylesheet" href="flow.css?v=signal">
+  <link rel="stylesheet" href="pair-map.css?v=signal">
+  <link rel="stylesheet" href="line.css?v=signal">
+  <link rel="stylesheet" href="analysis.css?v=signal">
   <script defer src="data/sensor.js?v=team3"></script>
   <script defer src="data/vision.js?v=team3"></script>
   <script defer src="inference.js?v=team3"></script>
-  <script defer src="production.js?v=team3"></script>
+  <script defer src="production.js?v=signal"></script>
   <script defer src="data/analysis.js?v=team3"></script>
+  <script defer src="flow.js?v=signal"></script>
+  <script defer src="pair-map.js?v=signal"></script>
   <script defer src="analysis.js?v=team3"></script>
-  <script defer src="app.js?v=team3"></script>
+  <script defer src="app.js?v=signal"></script>
 </head>
 <body>
 <header class="sitehead">
@@ -47,18 +51,7 @@
       <button type="button" id="select-best" class="quiet-button" title="학습 데이터의 3겹 검증 평균 정밀도(AP)가 가장 높은 조합">검증 AP 최고 조합</button>
     </section>
     <section id="performance-page" class="page-pane" aria-label="모델 성능 분석">
-      <div class="overview">
-        <div class="overview-info">
-          <div class="compact-label"><i class="live-dot"></i><span id="active-model"></span></div>
-          <div class="overview-caption">실제 불량 검출</div>
-          <div class="hero-count"><strong id="caught">–</strong><span>/</span><b id="bad-count">–</b><small>개</small></div>
-          <div class="hero-stat"><span>불량 예측 <b id="flagged"></b></span><span>양품 오경보 <b id="false-alarm"></b></span></div>
-        </div>
-        <figure class="specimen">
-          <div class="blueprint" aria-hidden="true"></div><img id="hero-image" alt="RG3 RH 우측 사이드 몰딩의 합성 외관 이미지">
-          <figcaption><b>RG3 RH</b><span>합성 외관 이미지</span></figcaption>
-        </figure>
-      </div>
+      <div id="model-flow" aria-label="입력과 모델 판정의 흐름"></div>
       <section class="score-section">
         <div class="section-head"><div><h2>모델별 성능</h2><p id="cohort"></p></div>
           <label class="metric-select">평가 지표<select id="metric" aria-describedby="metric-definition"></select></label>
@@ -105,6 +98,6 @@
     <section id="line-page" class="page-pane" hidden><div id="production-line"></div></section>
   </div>
   <noscript>이 사이트를 사용하려면 JavaScript를 켜세요.</noscript>
-  <footer><span>서울과학기술대학교 · AI 응용제조 3팀</span><a id="python-download" href="rg3_experiment.py" download="rg3_experiment.py">실험 Python 다운로드 ↓</a></footer>
+  <footer><span>서울과학기술대학교 · AI 응용제조 3팀</span><a id="python-download" href="rg3_experiment.py?v=signal" download="rg3_experiment.py">실험 Python 다운로드 ↓</a></footer>
 </main>
 </body></html>
