@@ -122,12 +122,12 @@ def offline_html(site):
         scripts.append("<script>\n" + source + "\n</script>")
         return ""
 
-    page = re.sub(r"""<script\b[^>]*?\bsrc=["'](?P<path>[^"'?#]+)["'][^>]*>\s*</script>""", collect_script, page, flags=re.I)
+    page = re.sub(r"""<script\b[^>]*?\bsrc=["'](?P<path>[^"'?#]+)(?:\?[^"']*)?["'][^>]*>\s*</script>""", collect_script, page, flags=re.I)
     def stylesheet(match):
         css = (site / match["path"]).read_text(encoding="utf-8")
         return "<style>\n" + local_assets(css) + "\n</style>"
 
-    page = re.sub(r"""<link\b[^>]*?href=["'](?P<path>[^"']+\.css)["'][^>]*>""", stylesheet, page, flags=re.I)
+    page = re.sub(r"""<link\b[^>]*?href=["'](?P<path>[^"'?#]+\.css)(?:\?[^"']*)?["'][^>]*>""", stylesheet, page, flags=re.I)
     page = local_assets(page)
     if (site / "rg3_experiment.py").is_file():
         page = page.replace('href="rg3_experiment.py"', 'href="' + data_url("rg3_experiment.py") + '"')

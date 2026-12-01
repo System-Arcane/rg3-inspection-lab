@@ -29,10 +29,19 @@
     const bar = (n,d,k) => d ? `<div class="ia-count-bar"><span><b>${n}</b> / ${d}</span><i><em class="${k}" style="width:${100*n/d}%"></em></i></div>` : "—";
     const rows = Array.from(groups).map(([reason,g]) => `<tr><th scope="row">${text(reason)}</th><td>${g.n}개</td><td>${bar(g.t,g.n,"ia-text")}</td><td>${bar(g.v,g.n,"ia-image")}</td></tr>`).join("");
     const t=count(sr),v=count(vr),good=t.tn+t.fp;
-    const both = sr.ids.filter((id,i) => sr.truth[i] && sr.pred[i] && vr.pred[iv.get(id)]).length;
+    function describe(model, key) {
+      const observed = Array.from(groups).filter(([,g])=>g.n>0);
+      if (observed.every(([,g])=>g[key]===0)) return model+" 모델은 모든 유형의 불량을 놓쳤어요.";
+      if (observed.every(([,g])=>g[key]===g.n)) return model+" 모델은 이번 시험의 모든 불량을 잡았어요.";
+      const missed = observed.filter(([,g])=>g[key]===0).map(([reason])=>reason);
+      if (missed.length) return model+" 모델이 한 건도 잡지 못한 유형은 "+missed.map(text).join("·")+"입니다.";
+      const highest=observed.map(([name,g])=>({name,n:g.n,hits:g[key]})).sort((a,b)=>b.hits/b.n-a.hits/a.n);
+      if (highest.every(x=>x.hits/x.n===highest[0].hits/highest[0].n)) return model+" 모델의 불량 유형별 검출률이 같았어요.";
+      const r=highest[0]; return model+" 모델은 "+text(r.name)+"에서 가장 높은 검출률을 보였어요("+r.hits+"/"+r.n+"개).";
+    }
     return `<section class="ia-card ia-type"><h2>어떤 불량을 잡았을까?</h2><p class="ia-caption">같은 시험 제품에서 확인한 ‘검출 수 / 실제 불량 수’</p>
       <table><thead><tr><th scope="col">불량 유형</th><th scope="col">실제 불량</th><th scope="col">텍스트 검출</th><th scope="col">이미지 검출</th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="ia-callout">${v.tp ? `이미지 모델이 잡은 실제 불량 <strong>${v.tp}개</strong> 중 텍스트 모델도 잡은 제품은 <strong>${both}개</strong>.` : `이미지 모델이 검출한 실제 불량이 0개여서 공동 검출 비율을 계산할 수 없어요.`}</div></section>
+      <div class="ia-callout">${describe("텍스트","t")} ${describe("이미지","v")}</div></section>
       <section class="ia-card ia-side"><h2>양품은 얼마나 잘 구분했나?</h2><p class="ia-caption">실제 양품 ${good}개 기준</p>${[
         ["텍스트",t],["이미지",v]].map(([n,c])=>`<div class="ia-score"><span>${n}</span><div><strong>${c.tn}</strong>개 양품 판정 <small>불량 오경보 ${c.fp}개</small></div></div>`).join("")}</section>`;
   }
