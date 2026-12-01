@@ -63,7 +63,6 @@
 .rg3-fit .ln-reads{margin:5px 0 0;padding:5px 11px}.rg3-fit .ln-channels{margin-top:4px}.rg3-fit .ln-trace{height:18px;max-height:20px}
 .rg3-fit .ln-history-head{margin:5px 0 2px}.rg3-fit .ln-record{padding:4px 6px}
 .rg3-fit .ln-history{--record-row-height:66px}
-.rg3-fit .ln-disclosure,.rg3-fit .ln-limit{margin:4px 0 0;line-height:1.35;font-size:12px}
 @media(max-width:1100px){.rg3-fit #case-detail {grid-template-columns:minmax(72px,.35fr) minmax(0,1fr)}.rg3-fit .ia-main{grid-template-columns:minmax(180px,.68fr) minmax(0,1.8fr)}}
 @media(max-width:740px){
   .rg3-fit .siteinner{padding-top:5px;min-height:34px}.rg3-fit #fullscreen-toggle{top:4px}

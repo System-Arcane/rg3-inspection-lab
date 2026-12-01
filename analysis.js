@@ -63,7 +63,7 @@
     const root = document.getElementById("model-analysis");
     if (!root.firstElementChild) {
       root.innerHTML = '<div class="ia-findings">'+
-        finding(sections[0], window.RG3Cases.overview({displayId}))+
+        finding(sections[0], window.RG3Cases.overview())+
         finding(sections[1], window.RG3Explain.overviewLimits())+
         '<div id="analysis-conditions-slot"></div>'+
         finding(sections[2], {answer:"",evidence:""})+'</div>';

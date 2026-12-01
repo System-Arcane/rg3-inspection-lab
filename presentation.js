@@ -38,7 +38,7 @@
           set("주요 변수와 오차",get("#analysis-conditions-slot"),get(".ia-factors"))];
       }
       case "line-page":
-        return [set("사출 라인과 제어",get(".ln-stage")),set("텍스트 모델 판정",get(".ln-output")),set("제품 측정과 기록",get(".ln-reads"),get(".ln-history-head"),get(".ln-history"),get(".ln-disclosure"),get(".ln-limit"))];
+        return [set("가상 사출 라인과 제어",get(".ln-stage")),set("텍스트 모델 판정",get(".ln-output")),set("제품 측정과 기록",get(".ln-reads"),get(".ln-history-head"),get(".ln-history"))];
       default:return [];
     }
   }

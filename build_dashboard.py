@@ -107,7 +107,14 @@ def validate(site):
             if set(masked) != {uid for uid, y in truth.items() if y} or any(
                     len(scores) != 12 or not all(0 <= s <= 1 for s in scores) for scores in masked.values()):
                 raise ValueError(f"불량 제품과 12개 이미지 구역의 점수를 확인하세요: {key}")
+    spatial = vision["spatialControl"]["splits"]
+    if set(spatial) != set(splits):
+        raise ValueError("CNN 픽셀 배치 대조 실험의 추출 방식을 확인하세요.")
     for split, cohort in cohorts.items():
+        control = spatial[split]
+        if (len(control["permutedScores"]) != len(cohort) or
+                not all(0 <= x <= 1 for x in [control["originalAuc"], control["permutedAuc"], *control["permutedScores"]])):
+            raise ValueError(f"CNN 픽셀 배치 대조 실험의 시험 결과가 유효하지 않습니다: {split}")
         outside = analysis["outsideTrainingRange"][split]
         if len(outside) != len(set(outside)) or not set(outside).issubset(cohort):
             raise ValueError(f"학습 범위를 벗어난 제품이 시험 ID와 일치하지 않습니다: {split}")

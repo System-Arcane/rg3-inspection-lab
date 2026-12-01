@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from PIL import Image, ImageOps
-from sklearn.metrics import average_precision_score, precision_recall_curve
+from sklearn.metrics import average_precision_score, precision_recall_curve, roc_auc_score
 from sklearn.model_selection import StratifiedKFold
 import torch
 from torch import nn
@@ -115,7 +115,8 @@ def augment(batch, generator):
     return F.grid_sample(batch, grid, padding_mode="border", align_corners=False)
 
 
-def fit_scores(images, y, fit, evaluation, model_name, seed, region_effects=None, defect_regions=None):
+def fit_scores(images, y, fit, evaluation, model_name, seed, region_effects=None, defect_regions=None,
+               pixel_order=None):
     if np.intersect1d(fit, evaluation).size:
         raise ValueError("학습/평가 제품 ID가 겹칩니다.")
     torch.manual_seed(seed)
@@ -136,14 +137,21 @@ def fit_scores(images, y, fit, evaluation, model_name, seed, region_effects=None
     optimizer = torch.optim.AdamW(model.parameters(), lr=.0001 if model_name == "mlp" else .001,
                                   weight_decay=.001)
     criterion = nn.BCEWithLogitsLoss()
+
+    def classify(batch):
+        if pixel_order is not None:
+            # The same permutation moves complete RGB pixels in every augmented or test image.
+            batch = batch.flatten(2).index_select(2, pixel_order).reshape_as(batch)
+        if model_name == "cnn":
+            batch = batch.contiguous(memory_format=torch.channels_last)
+        return model(batch).flatten()
+
     model.train()
     for _ in range(EPOCHS):
         for indexes in epoch_rows(positive, negative, sampler).split(BATCH):
             inputs = augment(fit_values[indexes], transforms)
-            if model_name == "cnn":
-                inputs = inputs.contiguous(memory_format=torch.channels_last)
             optimizer.zero_grad(set_to_none=True)
-            loss = criterion(model(inputs).flatten(), labels[indexes])
+            loss = criterion(classify(inputs), labels[indexes])
             loss.backward()
             optimizer.step()
     model.eval()
@@ -154,9 +162,7 @@ def fit_scores(images, y, fit, evaluation, model_name, seed, region_effects=None
     with torch.inference_mode():
         for indexes in evaluation.split(BATCH):
             inputs = images[indexes].float().div_(255).sub_(mean).div_(std)
-            if model_name == "cnn":
-                inputs = inputs.contiguous(memory_format=torch.channels_last)
-            original = model(inputs).flatten().sigmoid()
+            original = classify(inputs).sigmoid()
             scores.append(original.numpy())
             if changes is not None:
                 height, width = inputs.shape[-2:]
@@ -165,7 +171,7 @@ def fit_scores(images, y, fit, evaluation, model_name, seed, region_effects=None
                 for row, col in np.ndindex(changes.shape):
                     masked = inputs.clone()
                     masked[:, :, row*height//3:(row+1)*height//3, col*width//4:(col+1)*width//4] = 0
-                    masked_scores = model(masked).flatten().sigmoid()
+                    masked_scores = classify(masked).sigmoid()
                     distance = (masked_scores - original).abs()
                     changes[row, col] += distance.sum().item()
                     if defect_keys:
@@ -174,6 +180,25 @@ def fit_scores(images, y, fit, evaluation, model_name, seed, region_effects=None
     if region_effects is not None:
         region_effects.extend((changes / len(evaluation)).tolist())
     return np.concatenate(scores)
+
+
+def spatial_control(images, target, groups, runs):
+    """같은 CNN에 픽셀 배치만 바꾼 뒤, 같은 시험 제품의 임계값 독립적 판별력을 비교한다."""
+    order = torch.randperm(images.shape[-2] * images.shape[-1], generator=torch.Generator().manual_seed(SEED))
+    comparison = {}
+    for split, column in SPLITS.items():
+        train = np.flatnonzero(groups[column].eq("train"))
+        test = np.flatnonzero(groups[column].eq("test"))
+        original = next(r for r in runs if r["split"] == split and r["model"] == "cnn")
+        if original["ids"] != groups.index[test].tolist() or original["truth"] != target[test].int().tolist():
+            raise ValueError("CNN 대조 실험의 시험 ID 또는 양불 라벨이 일치하지 않습니다.")
+        scores = fit_scores(images, target, train, test, "cnn", SEED, pixel_order=order)
+        comparison[split] = {"originalAuc": float(roc_auc_score(original["truth"], original["scores"])),
+                             "permutedAuc": float(roc_auc_score(original["truth"], scores)),
+                             "permutedScores": scores.tolist()}
+        print(f"{split} CNN AUC: original={comparison[split]['originalAuc']:.3f}, "
+              f"permuted={comparison[split]['permutedAuc']:.3f}", flush=True)
+    return {"permutationSeed": SEED, "splits": comparison}
 
 
 def choose_threshold(y, scores):
@@ -216,7 +241,7 @@ def run(dataset, output):
                          "defectRegionScores": {table.index[k]: v for k, v in masked_defects.items()}})
             print(f"{split} {name}: AP(val)={ap:.3f} TP={int((pred*labels[test]).sum())}"
                   f" FP={int((pred*(1-labels[test])).sum())}", flush=True)
-    payload = {"runs": runs, "products": products,
+    payload = {"runs": runs, "products": products, "spatialControl": spatial_control(images, target, groups, runs),
                "protocol": {"width": SHAPE[0], "height": SHAPE[1], "epochs": EPOCHS,
                             "oofFolds": 3, "threshold": "OOF F1 maximum; larger threshold on ties",
                             "sampling": "all good images once; defects oversampled to same count",

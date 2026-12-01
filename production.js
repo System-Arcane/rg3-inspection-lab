@@ -120,7 +120,7 @@
   let mount, ctx = null, active = false, playing = false, timer = null;
   let phase = -1, total = 0, alerts = 0, normalCount = 0, issueCount = 0, recovered = false, fault = false;
   let pools = [[], []], cursor = [0, 0], record = null, history = [], indices = [], phaseEnds = 0, remaining = 0;
-  let requestedRate = 1, scheduledRate = 1, reviewingFail = false;
+  let requestedRate = 1, scheduledRate = 1, pendingAlarm = null;
   const get = selector => mount.querySelector(selector);
   const put = (selector, value) => { get(selector).textContent = value; };
 
@@ -128,15 +128,14 @@
     mount = document.getElementById("production-line");
     if (!mount || mount.dataset.ready) return;
     mount.dataset.ready = "true";
-    mount.innerHTML = '<div class="ln-grid"><div class="ln-stage" data-phase="idle"><div class="ln-stage-head"><div><span class="ln-caption">사출성형 · RG3 RH</span><h2>사출 라인</h2></div><div class="ln-indicators"><div class="ln-status" role="status"><i></i><span data-ln-status>대기</span></div><small class="ln-rate-note" data-ln-rate role="status"></small></div></div>' +
+    mount.innerHTML = '<div class="ln-grid"><div class="ln-stage" data-phase="idle"><div class="ln-stage-head"><div><span class="ln-caption">사출성형 · RG3 RH</span><h2>가상 사출 라인</h2></div><div class="ln-indicators"><div class="ln-status" role="status"><i></i><span data-ln-status>대기</span></div><small class="ln-rate-note" data-ln-rate role="status"></small></div></div>' +
       machine + '<div class="ln-stages" aria-label="사출 공정 단계">' + phases.map((name, i) => '<span data-ln-step="'+i+'"><i></i>'+name+'</span>').join("")+'</div>' +
       '<div class="ln-controls"><button type="button" class="ln-primary" data-ln-control><span aria-hidden="true">▶</span> 가동 시작</button><button type="button" data-ln-act disabled>조치 취하기</button><label class="ln-speed">배속 <select data-ln-speed>'+speedOptions.map(rate => '<option value="'+rate+'">'+rate+'×</option>').join('')+'</select></label><button type="button" data-ln-reset disabled>초기화</button></div></div>' +
-      '<aside class="ln-output" data-outcome="none"><div class="ln-panel-head"><h3>텍스트 모델 예측</h3><span data-ln-seq>대기</span></div><div class="ln-result" data-ln-result>—</div><p data-ln-current>첫 제품 대기 중</p>' +
+      '<aside class="ln-output" data-outcome="none"><div class="ln-panel-head"><h3>텍스트 모델 예측</h3><span data-ln-seq>대기</span></div><div class="ln-result" data-ln-result>—</div>' +
       '<div class="ln-inspection" role="status"><small>가상 외관검사 <span data-ln-product></span></small><strong data-ln-inspection>검사 대기</strong><span data-ln-agreement></span></div>' +
       '<div class="ln-counter"><div><small>생산 수</small><b data-ln-total>0</b></div><div><small>불량 예측</small><b data-ln-alerts>0</b></div></div><div class="ln-model-info"><span data-ln-model></span><small data-ln-imputer></small><small data-ln-split></small></div></aside></div>' +
       '<section class="ln-reads"><h3>제품별 측정값</h3><div class="ln-channels">'+featureLabels.map((name,i)=>'<div><small>'+name+'</small><b data-ln-value="'+i+'">—</b><span data-ln-unit="'+i+'"></span><svg class="ln-trace" viewBox="0 0 126 23" aria-hidden="true"><path d="M1 20h124" class="ln-baseline"/><path data-ln-trace="'+i+'"/></svg></div>').join("")+'</div></section>' +
-      '<div class="ln-history-head"><h3>최근 생산 기록</h3><span>최근 6개</span></div><div class="ln-history" data-ln-history></div>' +
-      '<p class="ln-disclosure">시연은 이상 구간에서 불량 예측 사례를, 조치 후에는 양품 예측 사례를 우선 재생합니다. 가상 외관검사 결과는 같은 시험 제품의 검사 기록입니다.</p><p class="ln-limit" data-ln-limit hidden></p>';
+      '<div class="ln-history-head"><h3>최근 생산 기록</h3><span>최근 6개</span></div><div class="ln-history" data-ln-history></div>';
     get("[data-ln-control]").addEventListener("click", () => playing ? pause() : play());
     get("[data-ln-act]").addEventListener("click", intervene);
     get("[data-ln-reset]").addEventListener("click", reset);
@@ -165,7 +164,7 @@
   function reset() {
     stopTimer();
     playing = false; phase = -1; total = 0; alerts = 0; normalCount = 0; issueCount = 0;
-    recovered = false; fault = false; reviewingFail = false; record = null; history = []; cursor = [0, 0]; remaining = 0;
+    recovered = false; fault = false; pendingAlarm = null; record = null; history = []; cursor = [0, 0]; remaining = 0;
     paint();
   }
 
@@ -187,9 +186,6 @@
       put("[data-ln-imputer]", "결측치 처리 : "+(impNames[ctx.run.imputer] || ctx.run.imputer));
       put("[data-ln-split]", "추출 방식 : "+(splitNames[ctx.split] || ctx.split)+"추출");
       indices.forEach((idx,i) => put('[data-ln-unit="'+i+'"]', window.RG3_SENSOR.features[idx]?.unit || ""));
-      const absent = pools.findIndex(pool => pool.length === 0);
-      get("[data-ln-limit]").hidden = absent < 0;
-      if (absent >= 0) put("[data-ln-limit]", "이 조합은 시험 제품에서 "+lanes[absent]+"을 예측한 사례가 0개입니다. 시연에는 가능한 판정만 표시합니다.");
       reset();
     } else if (!active && playing) pause();
   }
@@ -198,11 +194,11 @@
     const stage = get(".ln-stage");
     stage.dataset.phase = phase < 0 ? "idle" : String(phase);
     stage.dataset.playing = String(playing);
-    stage.dataset.issue = String(fault);
+    stage.dataset.issue = String(fault || Boolean(pendingAlarm));
     const rate = effectiveRate();
     stage.dataset.rate = String(rate);
     const note = get("[data-ln-rate]");
-    const message = reviewingFail ? "불량 예측 · "+rate+"×" : "";
+    const message = rate < requestedRate ? "불량 예측 · "+rate+"×" : recovered && normalCount === 0 ? "조치 완료" : "";
     if (note.textContent !== message) note.textContent = message;
     // Keep the machinery and the clock at the same rate, even halfway through a stage.
     for (const animation of stage.getAnimations({subtree:true})) {
@@ -216,12 +212,12 @@
       step.className = phase === i ? "current" : "";
       if (phase === i) step.setAttribute("aria-current", "step"); else step.removeAttribute("aria-current");
     });
-    const label = !playing && phase>=0 ? "일시정지" : fault ? "이상 구간" : playing ? "정상 운전" : "대기";
+    const label = !playing && phase>=0 ? "일시정지" : pendingAlarm ? "조치 대기" : fault ? "이상 구간" : playing ? "정상 운전" : "대기";
     put("[data-ln-status]",label);
     const ctl = get("[data-ln-control]");
     ctl.innerHTML = playing ? '<span aria-hidden="true">Ⅱ</span> 일시정지' : phase>=0 ? '<span aria-hidden="true">▶</span> 이어서 가동' : '<span aria-hidden="true">▶</span> 가동 시작';
     get("[data-ln-reset]").disabled = phase<0 && total === 0;
-    get("[data-ln-act]").disabled = !fault || !playing;
+    get("[data-ln-act]").disabled = !pendingAlarm;
   }
 
   function paint() {
@@ -234,7 +230,6 @@
     seq.title = record ? "제품 ID "+record.id : "";
     get(".ln-output").dataset.outcome = record ? (record.fail ? "fail" : "pass") : "none";
     put("[data-ln-result]", record ? (record.fail ? "FAIL" : "PASS") : "—");
-    put("[data-ln-current]", record ? "사출 사이클 종료 후 예측" : "첫 제품 대기 중");
     const inspected = record?.inspected;
     const reason = inspected && record.truth ? window.RG3_VISION.products[record.id].reason : "";
     get(".ln-inspection").dataset.match = inspected ? String(record.truth === Number(record.fail)) : "pending";
@@ -266,7 +261,7 @@
       item.dataset.match = r.inspected ? String(r.truth === Number(r.fail)) : "pending";
       item.title = "제품 ID "+r.id;
       const seq = document.createElement("small"), verdict = document.createElement("b"), truth = document.createElement("span");
-      seq.textContent = "#"+String(r.n).padStart(3,"0");
+      seq.textContent = "#"+String(r.n).padStart(3,"0")+(r.acted ? " · 조치 완료" : "");
       verdict.textContent = r.inspected ? agreement(r) : "검사 중";
       truth.textContent = "예측 "+lanes[Number(r.fail)]+(r.inspected ? " → 검사 "+lanes[r.truth] : "");
       item.append(seq,verdict,truth); return item;
@@ -287,7 +282,7 @@
     total++;
     alerts += Number(result.fail);
     record = { id:sample.id, truth:sample.truth, raw, fail:result.fail, n:total, inspected:false };
-    reviewingFail = Boolean(result.fail);
+    if (result.fail) pendingAlarm = record;
     history.unshift(record);
     if (history.length > 6) history.pop();
     if (fault) issueCount++; else normalCount++;
@@ -301,7 +296,7 @@
   }
 
   function effectiveRate() {
-    return reviewingFail ? Math.min(1, requestedRate / 2) : requestedRate;
+    return pendingAlarm && pendingAlarm === record ? Math.min(1, requestedRate / 2) : requestedRate;
   }
 
   function unfinishedStage() {
@@ -310,7 +305,7 @@
 
   function updateTiming() {
     if (playing) schedule(unfinishedStage());
-    showStage();
+    paint();
   }
 
   function schedule(simulatedMs) {
@@ -349,9 +344,10 @@
   }
 
   function intervene() {
-    if (!playing || !fault) return;
+    if (!active || !pendingAlarm) return;
+    pendingAlarm.acted = true;
+    pendingAlarm = null;
     fault = false; normalCount = 0; issueCount = 0; recovered = true;
-    reviewingFail = false;
     updateTiming();
   }
 
