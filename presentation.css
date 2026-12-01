@@ -135,7 +135,7 @@
  .rg3-fit #workspace>.page-pane{grid-column:2;grid-row:1/4}
  .rg3-fit #case-evidence{margin-top:4px}.rg3-fit #case-evidence>summary{padding-block:4px}
  .rg3-fit .score-section .section-head>div:first-child{display:block}
- .rg3-fit .score-table th {font-size:11px}.rg3-fit .score-table thead th:nth-child(3){width:31%}.rg3-fit .score-cell {font-size:11px}
+ .rg3-fit .score-table th {font-size:11px}.rg3-fit .score-table thead th:first-child{width:25%}.rg3-fit .score-table thead th:nth-child(3){width:31%}.rg3-fit .score-cell {font-size:11px;padding-inline:2px}
  .rg3-fit .metric-bar-row {font-size:12px;gap:5px}
  .rg3-fit #metric-tabs button {padding-inline:6px}
  .rg3-fit .metric-detail-panel {padding-left:9px}
