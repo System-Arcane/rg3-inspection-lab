@@ -55,11 +55,22 @@
         condition+=" · "+names[example.run.imputer]+" 대치";
         if (high && example.run.model==="rf") {
           const {split,imputer}=example.run;
-          const model=window.RG3_SENSOR.models[[imputer,split,"rf"].join("|")];
-          const tree=window.RG3_ANALYSIS.runs[[imputer,split,"dt"].join("|")].counts;
-          return "나무마다 학습 제품을 무작위로 뽑고, 각 분기에서 비교할 센서도 일부만 뽑습니다. 나무 "+model.forest.length+
-            "개의 예측을 평균내므로 일부 제품에만 맞는 규칙의 영향이 줄어듭니다. 같은 "+condition+"에서 불량 "+(example.tp+example.fn)+
-            "개 중 결정나무는 "+tree.tp+"개, 랜덤포레스트는 "+example.tp+"개를 찾았습니다.";
+          const data=window.RG3_SENSOR;
+          const model=data.models[[imputer,split,"rf"].join("|")];
+          const tree=data.runs.find(r=>r.imputer===imputer && r.split===split && r.model==="dt");
+          const missed=new Set(tree.ids.filter((id,i)=>tree.truth[i] && !tree.pred[i]));
+          const found=example.run.ids.filter((id,i)=>missed.has(id) && example.run.pred[i]).length;
+          const firstSensors=new Map();
+          for (const nodes of model.forest) {
+            if (nodes[0].length===1) continue;
+            const name=data.features[nodes[0][0]].label;
+            firstSensors.set(name,(firstSensors.get(name) || 0)+1);
+          }
+          const sensors=[...firstSensors].sort((a,b)=>b[1]-a[1]).slice(0,2).map(([name])=>escape(name));
+          const exampleSensors=sensors.length===2 ? "랜덤포레스트에서는 어떤 나무는 "+sensors[0]+"부터, 어떤 나무는 "+sensors[1]+"부터 확인합니다. " : "";
+          return "결정나무는 제품 하나를 한 경로로 판정합니다. "+exampleSensors+
+            "나무 "+model.forest.length+"개의 예측을 평균내므로 한 나무가 놓친 불량도 잡을 수 있습니다. "+condition+"에서 결정나무가 놓친 불량 "+missed.size+
+            "개 중 랜덤포레스트는 "+found+"개를 찾았습니다.";
         }
         const first=example.entry.importance[0];
         method=first.deltaAP>0
@@ -81,10 +92,10 @@
           : "이미지 MLP는 사진을 한 줄로 펼쳐 각 위치의 색을 조합합니다.";
         if (!high && example.run.model==="mlp") {
           const atHalf=example.run.scores.filter((s,i)=>s>=.5 && !example.run.truth[i]).length;
-          if (example.run.threshold<.5 && example.fp>atHalf) {
-            return "MLP는 픽셀 위치마다 따로 학습해서 같은 흠집도 위치가 바뀌면 놓칠 수 있습니다. 층화 모델은 불량 경보 기준도 낮게 잡아 양품에 경보를 자주 냈습니다.";
-          }
-          return "MLP는 흠집이 나타나는 위치마다 따로 학습합니다. 흠집 위치가 달라지면 같은 모양도 처음 보는 입력처럼 받아들일 수 있습니다.";
+          const criterion="층화추출에서 선택한 불량 경보 기준은 약 <b>"+example.run.threshold.toFixed(3)+"</b>입니다. 출력이 이 값 이상이면 불량입니다.";
+          const change=example.run.threshold<.5 && example.fp>atHalf
+            ? " 같은 양품 "+(example.fp+example.tn)+"장에 기준 0.50을 적용하면 "+atHalf+"장, 선택한 기준에서는 "+example.fp+"장에 경보를 냈습니다." : "";
+          return "MLP는 같은 흠집도 위치가 달라지면 다른 픽셀에서 그 모양을 배워야 합니다. "+criterion+change;
         }
       }
       return method+" "+condition+"에서 불량 "+(example.tp+example.fn)+"개 중 "+example.tp+
@@ -98,7 +109,7 @@
     const photoHits=new Set(photo.run.ids.filter((id,i)=>photo.run.truth[i] && photo.run.pred[i]));
     const sharedHits=text.run.ids.filter((id,i)=>text.run.truth[i] && text.run.pred[i] && photoHits.has(id)).length;
     const coverage=photoHits.size ? (100*sharedHits/photoHits.size).toFixed(1)+'%' : '';
-    const useCase='<p class="ia-screening ia-paired-recall"><strong>'+(coverage ? coverage+' · ' : '')+
+    const useCase='<p class="ia-screening ia-paired-recall"><strong id="ia-paired-question">'+(coverage ? coverage+' · ' : '')+
       '이미지 모델이 잡은 불량을 텍스트 모델도 잡았나?</strong> '+
       (photoHits.size ? photo.name+'이 맞힌 불량 '+photoHits.size+'개 중 '+sharedHits+'개를 '+text.name+
         '가 외관검사 전에 찾았습니다.' : '이번 시험에서 이미지 모델이 맞힌 불량이 없어 비율을 계산할 수 없습니다.')+
@@ -108,9 +119,16 @@
     const answer=useCase+'<dl class="ia-points">'+point('성능이 우수한 모델',ranked[0],true)+
       point('성능이 낮은 모델',ranked[ranked.length-1],false)+'</dl>';
     const headers=['모델',...Object.values(splitNames),'평균'];
+    const sameCutoff=splitProfiles.filter(p=>p.run.imputer===text.run.imputer).map(p=>{
+      const found=p.run.scores.filter((s,i)=>s>=.5 && p.run.truth[i]).length;
+      const falseAlarms=p.run.scores.filter((s,i)=>s>=.5 && !p.run.truth[i]).length;
+      return [p.name,found+' / '+(p.tp+p.fn),falseAlarms+' / '+(p.fp+p.tn)];
+    });
     const f1=slide('overall-f1','전체 모델 F1 비교','세 추출 방식에서 실제 불량을 얼마나 잘 구분했나?',
       grid(headers,ranked.map(f=>[f.name,...[...f.f1,f.meanF1].map(n=>n.toFixed(3))]),'세 추출 방식별 시험 F1과 평균')+
-      '<p>텍스트 모델은 각 추출 방식에서 네 결측치 처리법의 F1을 먼저 평균냈습니다. 마지막 열은 세 추출 방식의 평균입니다. 위 설명의 사례는 층화추출이며, 텍스트 모델의 대치 방법은 해당 모델의 학습 검증 AP로 골랐습니다.</p>');
+      '<p>텍스트 모델은 각 추출 방식에서 네 결측치 처리법의 F1을 먼저 평균냈습니다. 마지막 열은 세 추출 방식의 평균입니다. 위 설명의 사례는 층화추출이며, 텍스트 모델의 대치 방법은 해당 모델의 학습 검증 AP로 골랐습니다.</p>'+
+      '<h4>판정 기준을 같게 두면?</h4><p>위 F1은 모델마다 검증에서 고른 기준을 사용합니다. 아래는 층화추출 · '+chosenImputer+' 대치에서 세 모델의 판정 기준을 모두 0.50으로 맞춰 같은 시험 제품을 다시 판정한 결과입니다.</p>'+
+      grid(['텍스트 모델','불량 정답 / 실제 불량','양품 오답 / 실제 양품'],sameCutoff,'같은 기준 0.50에서 텍스트 모델 간 판정 비교'));
     const auc=slide('overall-auc','전체 모델 AUC 비교','판정 기준을 바꿔 보아도 양품과 불량을 구분할 수 있나?',
       grid(headers,ranked.map(f=>[f.name,...[...f.auc,f.meanAuc].map(n=>n.toFixed(3))]),'세 추출 방식별 시험 ROC AUC와 평균')+
       '<p>AUC는 1에 가까울수록 양불을 잘 구분하며 0.5는 무작위 수준입니다. F1과 같은 방식으로 평균을 냈습니다.</p>');

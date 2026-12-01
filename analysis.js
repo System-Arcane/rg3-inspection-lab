@@ -1,13 +1,17 @@
 (() => {
   "use strict";
   const sections = [
-    ["types", "성능이 우수하거나 낮은 모델의 특성 분석", "전체 모델 성능과 불량 유형 보기"],
+    ["types", null, "전체 모델 성능과 불량 유형 보기"],
     ["limits", "모델의 한계점 및 성능 개선 방안 제시", "현재 모델 개선안과 오토인코더 실험 보기"]
   ];
 
   function finding([key, heading, detailLabel], content) {
-    return '<section class="ia-finding ia-'+key+'" aria-labelledby="ia-title-'+key+'"><div class="ia-main">'+
-      '<h2 id="ia-title-'+key+'">'+heading+'</h2><div class="ia-answer">'+content.answer+'</div></div>'+
+    const titleId = heading ? "ia-title-"+key : "ia-paired-question";
+    const answer = '<div class="ia-answer">'+content.answer+'</div>';
+    const body = heading
+      ? '<div class="ia-main"><h2 id="'+titleId+'">'+heading+'</h2>'+answer+'</div>'
+      : answer;
+    return '<section class="ia-finding ia-'+key+'" aria-labelledby="'+titleId+'">'+body+
       '<details data-evidence="'+key+'"><summary>'+detailLabel+'</summary><div class="ia-evidence">'+content.evidence+'</div></details></section>';
   }
 
