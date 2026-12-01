@@ -5,23 +5,23 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#050811">
   <title>AI 응용제조 3팀 · 사출 외관 불량 예측</title>
-  <link rel="stylesheet" href="styles.css?v=model-summary">
+  <link rel="stylesheet" href="styles.css?v=roc-analysis">
   <link rel="stylesheet" href="flow.css?v=inspection-curve">
   <link rel="stylesheet" href="pair-map.css?v=signal">
-  <link rel="stylesheet" href="line.css?v=inspection-curve">
-  <link rel="stylesheet" href="analysis.css?v=inspection-curve">
-  <link rel="stylesheet" href="presentation.css?v=model-summary">
+  <link rel="stylesheet" href="line.css?v=roc-analysis">
+  <link rel="stylesheet" href="analysis.css?v=roc-analysis">
+  <link rel="stylesheet" href="presentation.css?v=roc-analysis">
   <script defer src="data/sensor.js?v=team3"></script>
   <script defer src="data/vision.js?v=model-summary"></script>
   <script defer src="inference.js?v=team3"></script>
-  <script defer src="production.js?v=inspection-curve"></script>
-  <script defer src="data/analysis.js?v=findings"></script>
-  <script defer src="flow.js?v=inspection-curve"></script>
+  <script defer src="production.js?v=roc-analysis"></script>
+  <script defer src="data/analysis.js?v=roc-analysis"></script>
+  <script defer src="flow.js?v=roc-analysis"></script>
   <script defer src="pair-map.js?v=answers"></script>
-  <script defer src="analysis-cases.js?v=model-summary"></script>
-  <script defer src="analysis-explain.js?v=findings"></script>
-  <script defer src="analysis.js?v=model-summary"></script>
-  <script defer src="app.js?v=model-summary"></script>
+  <script defer src="analysis-cases.js?v=roc-analysis"></script>
+  <script defer src="analysis-explain.js?v=roc-analysis"></script>
+  <script defer src="analysis.js?v=roc-analysis"></script>
+  <script defer src="app.js?v=roc-analysis"></script>
   <script defer src="presentation.js?v=inspection-curve"></script>
 </head>
 <body>
@@ -75,21 +75,22 @@
               </dl>
             </div>
             <div class="score-curve">
-              <h3 id="curve-title">F1 스코어 그래프</h3>
+              <div class="roc-heading"><h3 id="curve-title">ROC 곡선</h3><span class="roc-baseline-key">무작위 분류</span></div>
+              <span id="curve-y-label">불량 정답률 (재현율)</span>
               <div class="curve-frame">
-                <div class="curve-y-ticks" aria-hidden="true"><span></span><span></span><span>0</span></div>
+                <div class="curve-y-ticks" aria-hidden="true"><span>1</span><span>0.5</span><span>0</span></div>
                 <div class="curve-area">
-                  <svg id="metric-curve" viewBox="0 0 1 100" preserveAspectRatio="none" role="img" aria-labelledby="curve-title curve-x-label" aria-describedby="curve-reading curve-note">
-                    <path class="curve-grid" d="M0 0H1M0 50H1M0 100H1M0 0V100M.5 0V100M1 0V100"/>
-                    <path id="curve-line"/>
-                    <path id="curve-cutoff"/>
+                  <svg id="metric-curve" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-labelledby="curve-title" aria-describedby="roc-description roc-legend">
+                    <desc id="roc-description">가로축은 실제 양품을 불량으로 예측한 비율, 세로축은 실제 불량을 잡은 비율입니다. 대각선은 무작위 분류, 굵은 선은 선택한 모델입니다.</desc>
+                    <path class="curve-grid" d="M0 0H100M0 50H100M0 100H100M0 0V100M50 0V100M100 0V100"/>
+                    <path class="roc-baseline" d="M0 100L100 0"/>
+                    <g id="roc-lines"></g>
                   </svg>
-                  <i id="curve-marker" aria-hidden="true"></i>
                 </div>
                 <div class="curve-x-ticks" aria-hidden="true"><span>0</span><span>0.5</span><span>1</span></div>
-                <span id="curve-x-label">불량 판정 기준</span>
+                <span id="curve-x-label">양품 오답률</span>
               </div>
-              <p id="curve-reading"></p><p id="curve-note" hidden></p>
+              <div class="roc-legend-row"><span title="ROC 곡선 아래 면적">AUC</span><div id="roc-legend"></div></div>
             </div>
             <button type="button" id="open-score-matrix" aria-haspopup="dialog" aria-controls="score-matrix-dialog">혼동행렬 · 계산식 보기</button>
           </section>
@@ -122,9 +123,7 @@
           <div class="predict-card" id="prediction-card" aria-live="polite">
             <span class="compact-label"><i class="live-dot"></i>텍스트 모델 예측</span>
             <h2 id="live-state"></h2>
-            <div class="gauge"><i id="live-fill"></i><b id="threshold-mark"></b></div>
-            <div class="reading"><span>불량 점수</span><strong id="live-score"></strong></div>
-            <div class="reading"><span>판정 기준</span><strong id="live-threshold"></strong></div>
+            <div class="reading"><span>예측 모델</span><strong id="live-model"></strong></div>
           </div>
           <div class="truth-card"><h3>실제 외관검사</h3><p id="sample-status"></p><button id="reveal" type="button" class="quiet-button">검사 결과 보기</button><div id="sample-truth" hidden></div></div>
         </aside>
@@ -149,6 +148,6 @@
     <section id="line-page" class="page-pane" hidden><div id="production-line"></div></section>
   </div>
   <noscript>이 사이트를 사용하려면 JavaScript를 켜세요.</noscript>
-  <footer><span>서울과학기술대학교 · AI 응용제조 3팀</span><a id="python-download" href="rg3_experiment.py?v=model-summary" download="rg3_experiment.py">실험 Python 다운로드 ↓</a></footer>
+  <footer><span>서울과학기술대학교 · AI 응용제조 3팀</span><a id="python-download" href="rg3_experiment.py?v=roc-analysis" download="rg3_experiment.py">실험 Python 다운로드 ↓</a></footer>
 </main>
 </body></html>

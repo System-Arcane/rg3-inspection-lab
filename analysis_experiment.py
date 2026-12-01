@@ -6,7 +6,7 @@ from tempfile import NamedTemporaryFile
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import average_precision_score, precision_recall_curve
+from sklearn.metrics import average_precision_score, precision_recall_curve, roc_auc_score
 from sklearn.model_selection import StratifiedKFold
 from threadpoolctl import threadpool_limits
 
@@ -71,10 +71,15 @@ def training_interpretation(api, raw, y, train, method):
         for model in api.MODELS:
             scores, _ = api.train_classifier(model, x, targets, permuted, seed)
             result[model][:, valid] = scores.reshape(-1, len(valid))
-    return result
+    # Compare the fitted model on real training products with held-out fold predictions.
+    # The fitted model sees SMOTE examples during training, but none enter either evaluation.
+    x, targets, original_train, _ = api.fit_preprocess(raw[train], raw[train], y[train], method, api.SEED)
+    fitted = {model: api.train_classifier(model, x, targets, original_train, api.SEED)[0]
+              for model in api.MODELS}
+    return result, fitted
 
 
-def describe_validation(api, y_train, run, scores):
+def describe_validation(api, y_train, run, scores, fitted):
     baseline = float(average_precision_score(y_train, scores[0]))
     if not np.isclose(baseline, run["ap"], atol=1e-7, rtol=1e-6):
         raise ValueError("분석 모델의 검증 AP와 웹 결과가 다릅니다.")
@@ -91,7 +96,11 @@ def describe_validation(api, y_train, run, scores):
     advisory = {"threshold": threshold, "targetRecall": RECALL_TARGET,
                 "validation": counts(y_train, scores[0] >= threshold),
                 "test": counts(run["truth"], np.asarray(run["scores"]) >= threshold)}
-    return {"validationAP": baseline, "importance": importance, "secondaryAdvisory": advisory}
+    return {"validationAP": baseline, "importance": importance, "secondaryAdvisory": advisory,
+            "trainingFit": {"rocAuc": float(roc_auc_score(y_train, fitted)),
+                            "counts": counts(y_train, fitted >= run["threshold"])},
+            "validationRocAuc": float(roc_auc_score(y_train, scores[0])),
+            "testRocAuc": float(roc_auc_score(run["truth"], run["scores"]))}
 
 
 def outside_training_range(training, testing, test_ids):
@@ -137,17 +146,17 @@ def run(dataset, output, sensor_api=None):
             test = np.flatnonzero(manifest[column].eq("test"))
             bundle["outsideTrainingRange"][split] = outside_training_range(raw[train], raw[test], df.index[test])
             for method in sensor_api.METHODS:
-                validation = training_interpretation(sensor_api, raw, y, train, method)
+                validation, fitted = training_interpretation(sensor_api, raw, y, train, method)
                 for model in sensor_api.MODELS:
                     trained = runs[method, split, model]
                     entry = describe_test(trained, df, missing)
-                    entry.update(describe_validation(sensor_api, y[train], trained, validation[model]))
+                    entry.update(describe_validation(sensor_api, y[train], trained, validation[model], fitted[model]))
                     bundle["runs"]["|".join((method, split, model))] = entry
             print(f"{split} 검증 변수 중요도 및 오류 분석 완료", flush=True)
     for model in vision["runs"]:
         bundle["runs"]["|".join(("image", model["split"], model["model"]))] = describe_test(model, df, missing)
     dest = output / "data" / "analysis.js"
-    with NamedTemporaryFile("w", encoding="utf-8", dir=dest.parent, suffix=".tmp", delete=False) as stream:
+    with NamedTemporaryFile("w", encoding="utf-8", newline="\n", dir=dest.parent, suffix=".tmp", delete=False) as stream:
         stream.write("window.RG3_ANALYSIS=")
         json.dump(bundle, stream, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         stream.write(";\n")

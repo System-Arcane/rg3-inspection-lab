@@ -89,21 +89,32 @@ option,optgroup {color:var(--ink);background:#111927}
 #selected-model-summary dt::after {content:" :"}
 #selected-model-summary dd {margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 #selected-model-summary [data-result-metric="f1"] {color:#a5ecfa}
-#curve-reading {margin:5px 0 0;color:#acedef;font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
-#curve-reading::before {content:"";display:inline-block;width:6px;height:6px;margin-right:5px;border-radius:50%;background:#91e9f2}
+.roc-heading {display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.roc-heading h3 {margin-bottom:3px}
+.roc-baseline-key,#curve-y-label,.roc-legend-row {font-size:11px;color:var(--subtle)}
+.roc-baseline-key::before {content:"";display:inline-block;width:12px;margin:0 4px 3px 0;border-top:1px dashed #8d9bad}
+#curve-y-label {display:block;margin-bottom:7px}
 .curve-frame {display:grid;grid-template-columns:max-content minmax(0,1fr);grid-template-rows:auto auto auto;column-gap:6px;padding-right:4px;color:var(--subtle);font-size:11px;line-height:1.25;font-variant-numeric:tabular-nums}
 .curve-y-ticks {grid-row:1;display:flex;flex-direction:column;justify-content:space-between;align-items:end}
 .curve-y-ticks span {line-height:0}
-.curve-area {grid-column:2;grid-row:1;position:relative;height:clamp(68px,9vh,108px);background:#0b1421}
+.curve-area {grid-column:2;grid-row:1;position:relative;height:clamp(83px,14vh,150px);background:#0b1421}
 #metric-curve {display:block;width:100%;height:100%;overflow:visible}
 #metric-curve path {fill:none;vector-effect:non-scaling-stroke}
 .curve-grid {stroke:#344251;stroke-width:1;stroke-dasharray:2 3}
-#curve-line {stroke:#74dce8;stroke-width:2;stroke-linejoin:round}
-#curve-cutoff {stroke:#d6c1ff;stroke-width:1;stroke-dasharray:3 3}
-#curve-marker {position:absolute;width:7px;height:7px;transform:translate(-50%,-50%);border:1px solid #0b1421;border-radius:50%;background:#a5f4fc;pointer-events:none}
+.roc-baseline {stroke:#8d9bad;stroke-width:1.2;stroke-dasharray:4 4}
+.score-curve [data-model=dt],.score-curve [data-model=cnn] {--roc-color:#70e2e9}
+.score-curve [data-model=rf] {--roc-color:#fdba77}
+.score-curve [data-model=mlp] {--roc-color:#c4a3ff}
+#roc-lines path {stroke:var(--roc-color);stroke-width:1.45;opacity:.85;stroke-linejoin:round}
+#roc-lines path[data-selected=true] {stroke-width:2.5;opacity:1}
 .curve-x-ticks {grid-column:2;display:flex;justify-content:space-between;margin-top:3px}
 #curve-x-label {grid-column:2;text-align:center;margin-top:-1px}
-#curve-note {margin:3px 0 0;font-size:11px;color:var(--subtle)}
+.roc-legend-row,#roc-legend {display:flex;align-items:baseline;gap:3px 8px}
+.roc-legend-row {margin-top:6px;font-variant-numeric:tabular-nums}
+#roc-legend {flex-wrap:wrap}
+.roc-key {white-space:nowrap}
+.roc-key::before {content:"";display:inline-block;width:9px;margin:0 4px 3px 0;border-top:2px solid var(--roc-color)}
+.roc-key[data-selected=true] {font-weight:700;color:var(--ink)}
 #confusion-table {border-spacing:4px 3px;margin:-2px -4px 0;width:calc(100% + 8px);font-variant-numeric:tabular-nums}
 #confusion-table th {padding:0 4px;text-align:center;color:var(--subtle);font-size:12px;font-weight:550;white-space:nowrap}
 #confusion-table tbody th {width:1%;padding-left:0;padding-right:8px;text-align:left}
@@ -146,9 +157,6 @@ option,optgroup {color:var(--ink);background:#111927}
 .predict-card {--forecast-color:var(--cyan);border:1px solid #2c3e51;border-radius:9px;padding:clamp(16px,2vw,29px);background:radial-gradient(ellipse at 100% 0,rgba(37,110,125,.15),transparent 72%),var(--panel)}
 .predict-card[data-outcome=fail] {--forecast-color:var(--fire);border-color:#493c3e;background:radial-gradient(ellipse at 100% 0,rgba(147,80,62,.15),transparent 72%),var(--panel)}
 .predict-card h2 {font:620 clamp(28px,3.4vw,49px)/1.22 Inter,"Noto Sans KR","Malgun Gothic",sans-serif;letter-spacing:-.055em;color:var(--forecast-color);margin:16px 0}
-.gauge {height:6px;background:#293749;position:relative;margin:13px 0 21px}
-.gauge i {display:block;height:100%;background:var(--forecast-color);transition:width .15s}
-.gauge b {position:absolute;width:2px;top:-5px;bottom:-5px;background:#f5f4f0;transform:translateX(-1px)}
 .reading {display:flex;justify-content:space-between;gap:12px;margin:7px 0;color:var(--subtle);font-size:13px}
 .reading strong {color:var(--ink);font:530 14px var(--mono)}
 .truth-card p,.case-uid,.empty-state {font-size:13px;color:var(--subtle);line-height:1.55}

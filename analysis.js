@@ -2,9 +2,9 @@
   "use strict";
   const splits = {random:"단순임의", systematic:"계통", stratified:"층화"};
   const sections = [
-    ["types", "성능이 우수하거나 낮은 데이터의 특성 분석", "모델별 점수와 시험 제품 보기"],
+    ["types", "성능이 우수하거나 낮은 데이터의 특성 분석", "모델별 성능과 시험 제품 보기"],
     ["factors", "주요 영향 변수 및 오차 발생 원인 검토", "실제 측정값과 판정 근거 보기"],
-    ["limits", "모델의 한계점 및 성능 개선 방안 제시", "학습 범위와 오토인코더 검증 방법 보기"]
+    ["limits", "모델의 한계점 및 성능 개선 방안 제시", "현재 모델 개선안과 오토인코더 실험 보기"]
   ];
 
   function compareSplits(sensorRun, imageRun) {
@@ -44,20 +44,18 @@
     const id = defectIds.find(id => runs.every(r => detected(r,id)))
       || defectIds.find(id => runs.some(r => detected(r,id))) || defectIds[0];
     if (!id) return "";
-    const fmt = value => String(Number(value.toPrecision(4)));
     const rows = runs.map(run => {
       const i = run.ids.indexOf(id);
       const scores = run.defectRegionScores[id];
       const lowest = Math.min(...scores), cell = scores.indexOf(lowest);
       const before = run.pred[i] ? "불량" : "양품";
       const after = lowest >= run.threshold ? "불량" : "양품";
-      return '<tr><th scope="row">'+run.model.toUpperCase()+'</th><td>'+fmt(run.threshold)+'</td><td>'+
-        fmt(run.scores[i])+' → '+fmt(lowest)+'</td><td>'+ (Math.floor(cell/4)+1)+'행 '+(cell%4+1)+
-        '열</td><td>'+before+' → '+after+'</td></tr>';
+      return '<tr><th scope="row">'+run.model.toUpperCase()+'</th><td>'+ (Math.floor(cell/4)+1)+'행 '+(cell%4+1)+
+        '열</td><td>'+before+'</td><td>'+after+'</td></tr>';
     });
     return '<section data-ia-slide="사진 일부를 가린 실험"><h3>사진 일부를 가리면 같은 제품의 판정이 바뀔까?</h3>'+
-      '<p>'+displayId(id)+'의 사진을 3행 4열로 나누고, 한 번에 한 칸만 학습 사진의 평균색으로 덮었습니다. 표는 각 모델에서 불량 점수가 가장 낮아진 칸을 보여 줍니다.</p>'+
-      '<table><thead><tr><th>이미지 모델</th><th>경보 기준</th><th>원본 → 가린 점수</th><th>가린 칸</th><th>원본 → 가린 판정</th></tr></thead><tbody>'+rows.join("")+'</tbody></table>'+
+      '<p>'+displayId(id)+'의 사진을 3행 4열로 나눠 한 번에 한 칸씩 학습 사진의 평균색으로 덮었습니다. 표는 각 모델이 양품 쪽으로 가장 강하게 반응한 칸과 최종 판정입니다.</p>'+
+      '<table><thead><tr><th>이미지 모델</th><th>가린 칸</th><th>원본 판정</th><th>가린 뒤 판정</th></tr></thead><tbody>'+rows.join("")+'</tbody></table>'+
       '<p>두 모델이 모두 잡은 불량을 우선하고, 없으면 한 모델이 잡은 불량, 그다음은 실제 불량 중 제품 번호가 가장 빠른 사례를 사용했습니다. 가린 칸에는 제품과 배경이 함께 있을 수 있습니다.</p></section>';
   }
 

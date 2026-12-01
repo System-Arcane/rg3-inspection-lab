@@ -133,7 +133,7 @@
       '<div class="ln-controls"><button type="button" class="ln-primary" data-ln-control><span aria-hidden="true">▶</span> 가동 시작</button><button type="button" data-ln-act disabled>조치 취하기</button><label class="ln-speed">배속 <select data-ln-speed>'+speedOptions.map(rate => '<option value="'+rate+'">'+rate+'×</option>').join('')+'</select></label><button type="button" data-ln-reset disabled>초기화</button></div></div>' +
       '<aside class="ln-output" data-outcome="none"><div class="ln-panel-head"><h3>텍스트 모델 예측</h3><span data-ln-seq>대기</span></div><div class="ln-result" data-ln-result>—</div><p data-ln-current>첫 제품 대기 중</p>' +
       '<div class="ln-inspection" role="status"><small>가상 외관검사 <span data-ln-product></span></small><strong data-ln-inspection>검사 대기</strong><span data-ln-agreement></span></div>' +
-      '<div class="ln-score-history"><div><span>최근 불량 점수</span><small><i></i>판정 기준</small></div><svg data-ln-chart viewBox="0 0 228 59" role="img" aria-label="최대 여섯 제품의 실제 모델 출력 점수"></svg></div><div class="ln-counter"><div><small>생산 수</small><b data-ln-total>0</b></div><div><small>불량 예측</small><b data-ln-alerts>0</b></div></div><div class="ln-model-info"><span data-ln-model></span><small data-ln-imputer></small><small data-ln-split></small></div></aside></div>' +
+      '<div class="ln-counter"><div><small>생산 수</small><b data-ln-total>0</b></div><div><small>불량 예측</small><b data-ln-alerts>0</b></div></div><div class="ln-model-info"><span data-ln-model></span><small data-ln-imputer></small><small data-ln-split></small></div></aside></div>' +
       '<section class="ln-reads"><h3>제품별 측정값</h3><div class="ln-channels">'+featureLabels.map((name,i)=>'<div><small>'+name+'</small><b data-ln-value="'+i+'">—</b><span data-ln-unit="'+i+'"></span><svg class="ln-trace" viewBox="0 0 126 23" aria-hidden="true"><path d="M1 20h124" class="ln-baseline"/><path data-ln-trace="'+i+'"/></svg></div>').join("")+'</div></section>' +
       '<div class="ln-history-head"><h3>최근 생산 기록</h3><span>최근 6개</span></div><div class="ln-history" data-ln-history></div>' +
       '<p class="ln-disclosure">시연은 이상 구간에서 불량 예측 사례를, 조치 후에는 양품 예측 사례를 우선 재생합니다. 가상 외관검사 결과는 같은 시험 제품의 검사 기록입니다.</p><p class="ln-limit" data-ln-limit hidden></p>';
@@ -235,14 +235,13 @@
     seq.title = record ? "제품 ID "+record.id : "";
     get(".ln-output").dataset.outcome = record ? (record.fail ? "fail" : "pass") : "none";
     put("[data-ln-result]", record ? (record.fail ? "FAIL" : "PASS") : "—");
-    put("[data-ln-current]", record ? "불량 점수 "+formatScore(record.score)+" · 기준 "+formatScore(ctx.run.threshold) : "첫 제품 대기 중");
+    put("[data-ln-current]", record ? "사출 사이클 종료 후 예측" : "첫 제품 대기 중");
     const inspected = record?.inspected;
     const reason = inspected && record.truth ? window.RG3_VISION.products[record.id].reason : "";
     get(".ln-inspection").dataset.match = inspected ? String(record.truth === Number(record.fail)) : "pending";
     put("[data-ln-product]", record ? ctx.displayId(record.id) : "");
     put("[data-ln-inspection]", inspected ? lanes[record.truth]+(reason ? " · "+reason : "") : record ? "검사 중" : "검사 대기");
     put("[data-ln-agreement]", inspected ? agreement(record) : "");
-    drawScoreHistory();
     indices.forEach((idx, i) => {
       const v = record?.raw[idx];
       put('[data-ln-value="'+i+'"]', v != null && Number.isFinite(v) ? Number(v.toFixed(2)).toLocaleString("ko-KR") : "—");
@@ -275,32 +274,6 @@
     }));
   }
 
-  function drawScoreHistory() {
-    const chart = get("[data-ln-chart]"), products = history.slice().reverse();
-    const svg = (tag, attrs) => {
-      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
-      for (const [key,value] of Object.entries(attrs)) el.setAttribute(key, String(value));
-      return el;
-    };
-    const height = score => 52 - 46 * Math.min(1,Math.max(0,score));
-    const limit = height(ctx.run.threshold);
-    const marks = [.0,.5,1].map(level=>svg("path",{d:"M3 "+height(level)+"h222",stroke:"#273446","stroke-width":.8}));
-    marks.push(svg("path",{d:"M3 "+limit+"h222",stroke:"#9c8fb8","stroke-width":1,"stroke-dasharray":"3 4"}));
-    const points = products.map((p,i)=>[5+(6-products.length+i)*43,height(p.score)]);
-    if(points.length) marks.push(svg("polyline",{points:points.map(p=>p.join(",")).join(" "),stroke:"#8acbea",fill:"none","stroke-width":1.7}));
-    products.forEach((p,i)=>{
-      const dot = svg("circle",{cx:points[i][0],cy:points[i][1],r:i===products.length-1?3.6:2.6,fill:p.fail?"#ffb48d":"#66e6fa"});
-      const title = svg("title",{}); title.textContent="#"+p.n+" · "+formatScore(p.score);
-      dot.append(title); marks.push(dot);
-    });
-    chart.replaceChildren(...marks);
-  }
-
-  function formatScore(x) {
-    if (x===0 || x===1) return String(x);
-    return x>0 && x<.001 ? x.toExponential(1) : x.toFixed(3);
-  }
-
   function agreement(product) {
     return lanes[product.truth]+(product.truth===Number(product.fail) ? " 정답" : " 오답");
   }
@@ -314,7 +287,7 @@
     const result = window.RG3Predict(ctx.pipeline, raw);
     total++;
     alerts += Number(result.fail);
-    record = { id:sample.id, truth:sample.truth, raw, score:result.score, fail:result.fail, n:total, inspected:false };
+    record = { id:sample.id, truth:sample.truth, raw, fail:result.fail, n:total, inspected:false };
     reviewingFail = Boolean(result.fail);
     history.unshift(record);
     if (history.length > 6) history.pop();

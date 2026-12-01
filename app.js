@@ -80,11 +80,6 @@
     el.decoding = "async";
     return el;
   }
-  function score(value, digits = 3) {
-    if (!Number.isFinite(value)) return "—";
-    if (value === 0 || value === 1) return String(value);
-    return value < .001 ? value.toExponential(2) : value.toFixed(digits);
-  }
   function counts(run) {
     if (countsByRun.has(run)) return countsByRun.get(run);
     const c = {tp: 0, fp: 0, fn: 0, tn: 0};
@@ -150,54 +145,52 @@
     state.caseId = null; state.raw = null; state.sampleId = null; state.edited = false; state.reveal = false;
     renderPage();
   }
-  function drawF1Curve(run) {
-    const ranked = run.scores.map((value,i) => ({value, defect: run.truth[i]})).sort((a,b) => a.value-b.value);
+  function empiricalRoc(run) {
     const defects = run.truth.filter(Boolean).length;
-    const countsAtCutoff = {tp: defects, fp: ranked.length-defects, tn: 0, fn: 0};
-    let highest = 0;
-    const height = () => {
-      const [num, den] = metrics.f1.calculate(countsAtCutoff, ranked.length);
-      if (!den) return null;
-      const value = num/den;
-      highest = Math.max(highest,value);
-      return 100 * (1-value);
-    };
-    let y = height();
-    let path = y === null ? "" : "M0 " + y;
-    let undefinedFrom = y === null ? 0 : 1;
-    for (let i=0; i<ranked.length;) {
-      const cutoff = ranked[i].value;
-      if (y !== null) path += "H" + cutoff;
-      if (cutoff === 1) break;
-      // A score equal to the cutoff still predicts FAIL. Move the whole tie group at once.
+    const good = run.truth.length - defects;
+    if (!defects || !good) return null;
+    const ranked = run.scores.map((score, i) => ({score, defect: run.truth[i]}))
+      .sort((a, b) => b.score - a.score);
+    const path = ["M0 100"];
+    let tp = 0, fp = 0, auc = 0;
+    for (let i = 0; i < ranked.length;) {
+      const threshold = ranked[i].score;
+      const previousTp = tp, previousFp = fp;
+      // A tied group enters together; interpolating across the group gives half credit for ties.
       do {
-        if (ranked[i].defect) { countsAtCutoff.tp--; countsAtCutoff.fn++; }
-        else { countsAtCutoff.fp--; countsAtCutoff.tn++; }
+        if (ranked[i].defect) tp++;
+        else fp++;
         i++;
-      } while (i<ranked.length && ranked[i].value===cutoff);
-      y = height();
-      if (y === null) { undefinedFrom = cutoff; break; }
-      path += "V" + y;
+      } while (i < ranked.length && ranked[i].score === threshold);
+      path.push("L" + (100 * fp / good) + " " + (100 - 100 * tp / defects));
+      auc += (fp - previousFp) * (tp + previousTp) / (2 * good * defects);
     }
-    if (y !== null) path += "H1";
-    const axisTop = Math.max(.1,Math.ceil(highest*10)/10);
-    $("curve-line").setAttribute("d", path);
-    $("curve-line").setAttribute("transform","translate(0 100) scale(1 "+(1/axisTop)+") translate(0 -100)");
-    $("curve-note").hidden = undefinedFrom === 1;
-    $("curve-note").textContent = undefinedFrom === 1 ? "" : "불량 판정 기준이 " + score(undefinedFrom,4) + "보다 크면 F1을 계산할 수 없습니다.";
+    return {path: path.join(" "), auc};
+  }
 
-    const current = metricValue(run, "f1");
-    const x = run.threshold*100;
-    $("curve-cutoff").setAttribute("d", "M"+run.threshold+" 0V100");
-    const marker = $("curve-marker");
-    marker.hidden = current.value === "—";
-    marker.style.left = x+"%";
-    marker.style.top = 100*(1-current.ratio/axisTop)+"%";
-    $("curve-reading").textContent = "현재 기준 " + score(run.threshold,4) + " · F1 " + current.value;
-    $("curve-reading").title = "학습 검증에서 정한 판정 기준 " + run.threshold;
-    const tickLabels = document.querySelectorAll(".curve-y-ticks span");
-    tickLabels[0].textContent = String(axisTop);
-    tickLabels[1].textContent = String(axisTop/2);
+  function drawRoc(textMode, selected) {
+    const peers = (textMode ? sensor : vision).runs.filter(r => r.split === selected.split &&
+      (!textMode || r.imputer === selected.imputer));
+    const names = textMode ? textModels : imageModels;
+    const lines = $("roc-lines"), legend = $("roc-legend");
+    lines.replaceChildren();
+    legend.replaceChildren();
+    for (const run of peers) {
+      const roc = empiricalRoc(run);
+      const name = names[run.model];
+      const label = element("span", "roc-key", name + " " + (roc ? roc.auc.toFixed(3) : "—"));
+      label.dataset.model = run.model;
+      label.dataset.selected = String(run === selected);
+      label.title = name + (roc ? " · ROC AUC " + roc.auc.toFixed(3) : " · 양품과 불량이 모두 있어야 계산할 수 있습니다.");
+      legend.append(label);
+      if (!roc) continue;
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      line.setAttribute("d", roc.path);
+      line.dataset.model = run.model;
+      line.dataset.selected = String(run === selected);
+      if (run === selected) lines.append(line);
+      else lines.prepend(line);
+    }
   }
 
   function renderScores(textMode, run) {
@@ -225,7 +218,7 @@
       formulaRows.push(row);
     }
     $("metric-formula").replaceChildren(...formulaRows);
-    drawF1Curve(run);
+    drawRoc(textMode, run);
   }
   function renderModels() {
     const textMode = state.view === "text";
@@ -242,7 +235,8 @@
         location.hash = "analysis/products";
       }
     });
-    $("cohort").textContent = splits[state.split] + " · 시험 " + rows.length + "개 중 불량 " + (tp + fn) + "개";
+    $("cohort").textContent = splits[state.split] + " · 시험 " + rows.length + "개 중 불량 " + (tp + fn) + "개" +
+      (textMode ? "" : " · 사진별 예측과 제품의 PassOrFail 대조");
     renderScores(textMode, run);
   }
   function drawTextMatrix() {
@@ -329,7 +323,8 @@
     plate.append(photo(row.id), element("figcaption", "", "합성 외관 이미지"));
     const detail = element("div", "case-results");
     detail.append(element("h3", "", displayId(row.id)), element("p", "case-uid", "ID " + row.id));
-    [["실제 외관검사", row.truth, vision.products[row.id].reason], ["텍스트 모델", row.s, "점수 " + score(row.ss)], ["이미지 모델", row.v, "점수 " + score(row.vs)]].forEach(([label, fail, sub]) => {
+    const match = prediction => prediction === row.truth ? "검사 결과와 일치" : "검사 결과와 불일치";
+    [["실제 외관검사", row.truth, vision.products[row.id].reason], ["텍스트 모델", row.s, match(row.s)], ["이미지 모델", row.v, match(row.v)]].forEach(([label, fail, sub]) => {
       const line = element("div", "case-result");
       line.append(element("span", "", label), element("strong", fail ? "badge-fail" : "badge-pass", fail ? "불량" : "양품"), element("small", "", sub));
       detail.append(line);
@@ -401,12 +396,9 @@
   }
   function drawPrediction() {
     const result = window.RG3Predict(pipeline(), state.raw);
-    const threshold = Number(sr().threshold);
     $("prediction-card").dataset.outcome = result.fail ? "fail" : "pass";
     $("live-state").textContent = result.fail ? "불량 · FAIL" : "양품 · PASS";
-    $("live-score").textContent = score(result.score, 4); $("live-threshold").textContent = score(threshold, 4);
-    $("live-fill").style.width = 100 * result.score + "%";
-    $("threshold-mark").style.left = 100 * threshold + "%";
+    $("live-model").textContent = textModels[state.model];
     const canReveal = Boolean(state.sampleId) && !state.edited;
     $("reveal").disabled = !canReveal; $("reveal").hidden = state.reveal && canReveal;
     $("sample-status").textContent = state.edited ? "가상 조건 · 측정값 수정됨" : state.sampleId ? displayId(state.sampleId) + " · 시험 제품" : "가상 조건 · 측정값 중앙값";

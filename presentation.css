@@ -38,7 +38,6 @@
 .rg3-fit .inputs,.rg3-fit .truth-card,.rg3-fit .predict-card,.rg3-fit .product-browser,.rg3-fit .match-board{padding:clamp(9px,1.5vh,19px)}
 .rg3-fit .forecast {position:static;gap:7px}
 .rg3-fit .predict-card h2{margin:7px 0}.rg3-fit .truth-card p{margin:3px 0 8px}
-.rg3-fit .gauge{margin:7px 0 12px}
 .rg3-fit #sample-truth img{height:clamp(65px,11vh,115px)}
 .rg3-fit .inputs>.section-head>div{display:flex;align-items:baseline;gap:10px}
 .rg3-fit .sample-selectors{margin:4px 0 9px}.rg3-fit .sample-selectors label{flex-direction:row;align-items:center}.rg3-fit .sample-selectors button,.rg3-fit .sample-selectors select{min-height:28px;padding-block:2px}
@@ -60,8 +59,7 @@
 .rg3-fit .ln-stages{margin:0 12px;padding:1px 0 3px}.rg3-fit .ln-controls{gap:6px;padding:5px 12px}
 .rg3-fit .ln-controls button,.rg3-fit .ln-speed select{min-height:28px;padding:3px 8px}
 .rg3-fit .ln-rate-note{padding:1px 12px 4px}.rg3-fit .ln-output{padding:9px 13px}
-.rg3-fit .ln-score-history{margin-top:4px}.rg3-fit .ln-score-history svg{max-height:36px}
-.rg3-fit .ln-result{padding-top:3px;margin:2px 0;font-size:clamp(26px,4.7vh,50px)}.rg3-fit .ln-score-history,.rg3-fit .ln-counter{margin-top:4px}
+.rg3-fit .ln-result{padding-top:3px;margin:2px 0;font-size:clamp(26px,4.7vh,50px)}.rg3-fit .ln-counter{margin-top:4px}
 .rg3-fit .ln-counter {padding:3px 0}.rg3-fit .ln-model-info{margin:2px 0 0}
 .rg3-fit .ln-reads{margin:5px 0 0;padding:5px 11px}.rg3-fit .ln-channels{margin-top:4px}.rg3-fit .ln-trace{height:18px;max-height:20px}
 .rg3-fit .ln-history-head{margin:5px 0 2px}.rg3-fit .ln-record{padding:4px 6px}

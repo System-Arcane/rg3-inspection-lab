@@ -88,8 +88,17 @@ def validate(site):
         expected = {k: 0 for k in ("tp", "fp", "fn", "tn")}
         for y, p in zip(r["truth"], r["pred"]):
             expected[(("tn", "fp"), ("fn", "tp"))[y][p]] += 1
-        if analysis["runs"][key]["counts"] != expected:
+        entry = analysis["runs"][key]
+        if entry["counts"] != expected:
             raise ValueError(f"시험 집계와 결과 해석이 다릅니다: {key}")
+        if "trainingFit" in entry:
+            fit = entry["trainingFit"]
+            good = analysis["overview"]["pass"] - expected["tn"] - expected["fp"]
+            bad = analysis["overview"]["fail"] - expected["tp"] - expected["fn"]
+            trained = fit["counts"]
+            if (trained["tp"] + trained["fn"] != bad or trained["tn"] + trained["fp"] != good
+                    or not all(0 <= auc <= 1 for auc in (fit["rocAuc"], entry["validationRocAuc"], entry["testRocAuc"]))):
+                raise ValueError(f"학습 원본 집계 또는 ROC AUC가 유효하지 않습니다: {key}")
         if "imputer" not in r and (len(r["regionEffects"]) != 3 or any(
                 len(row) != 4 or not all(0 <= value <= 1 for value in row) for row in r["regionEffects"])):
             raise ValueError(f"이미지 구역별 점수 변화가 유효하지 않습니다: {key}")

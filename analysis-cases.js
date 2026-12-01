@@ -27,88 +27,91 @@
     return '<section class="ia-case-part" data-case-part="'+key+'" data-ia-slide="'+label+'"><h3>'+title+'</h3>'+contents+'</section>';
   }
 
-  function scoreLabel(value) {
-    return value && value<.0001 ? value.toExponential(2) : String(Number(value.toPrecision(4)));
-  }
-
   function modelProfile(run, name) {
-    const {tp,fp,fn,tn}=window.RG3_ANALYSIS.runs[[run.imputer || "image",run.split,run.model].join("|")].counts;
-    const bad=run.ids.map((id,i)=>({id,s:run.scores[i],actual:run.truth[i]}))
-      .filter(row=>row.actual).sort((a,b)=>b.s-a.s || a.id.localeCompare(b.id));
-    const good=run.scores.filter((_,i)=>!run.truth[i]);
-    return {run,name,tp,fp,fn,tn,bad,good,f1:2*tp/(2*tp+fp+fn)};
+    const entry = window.RG3_ANALYSIS.runs[[run.imputer || "image", run.split, run.model].join("|")];
+    const {tp, fp, fn, tn} = entry.counts;
+    return {run, name, entry, tp, fp, fn, tn, f1: 2*tp/(2*tp+fp+fn)};
   }
 
-  // Tightest score cutoff that catches at least n real defects, including every tied product.
-  function goodAtRecall(m,n) {
-    const cutoff=m.bad[n-1].s;
-    return m.good.filter(score=>score>=cutoff).length;
-  }
-
-  function missedTreeBranch(m) {
-    const {run}=m, sensor=window.RG3_SENSOR;
-    const model=sensor.models[[run.imputer,run.split,run.model].join("|")];
-    const prep=sensor.preprocessors[model.prepKey], tree=model.forest[0];
-    const [feature,threshold,left,right]=tree[0];
-    if (threshold===undefined) return "";
-    const rawCutoff=threshold*prep.scale[feature]+prep.mean[feature];
-    for (const [side,leaf] of [[true,left],[false,right]]) {
-      if (tree[leaf].length!==1 || tree[leaf][0]>=run.threshold) continue;
-      const matches=run.ids.filter(id=>{
-        const filled=window.RG3Fill(model,sensor.products[id]);
-        return (Math.fround((filled[feature]-prep.mean[feature])/prep.scale[feature])<=threshold)===side;
-      });
-      const defects=matches.filter(id=>m.bad.some(p=>p.id===id));
-      if (!defects.length || defects.length===matches.length) continue;
-      const f=sensor.features[feature], reasons=[...new Set(defects.map(id=>window.RG3_VISION.products[id].reason))];
-      const defectLabel=reasons.length===1 ? escape(reasons[0])+" 불량" : "불량";
-      const unit=f.unit==="s" ? "초" : " "+escape(f.unit);
-      return "결정나무는 "+escape(f.label)+" 약 "+Number(rawCutoff.toFixed(3))+unit+(side?" 이하":" 초과")+
-        "를 곧바로 양품으로 분류해, 양품 "+(matches.length-defects.length)+"개와 같은 조건의 "+defectLabel+" "+defects.length+"개를 놓쳤습니다.";
-    }
-    return "";
-  }
-
-  function missedReason(m,shortName) {
-    if (m.run.model==="dt" && m.run.imputer) {
-      const branch=missedTreeBranch(m);
-      if (branch) return branch;
-      const common=m.bad.filter(row=>row.s===m.bad[0].s).length;
-      const goods=m.good.filter(s=>s===m.bad[0].s).length;
-      if (common===m.bad.length && goods) {
-        return shortName+"는 불량 "+common+"개를 양품 "+goods+"개와 똑같이 "+scoreLabel(m.bad[0].s)+"점으로 묶어 기준으로 나눌 수 없었습니다.";
+  function treeReason(m, wantFail) {
+    const {run} = m, sensor = window.RG3_SENSOR;
+    const model = sensor.models[[run.imputer,run.split,run.model].join("|")];
+    const prep = sensor.preprocessors[model.prepKey], tree = model.forest[0];
+    const leaves = new Map();
+    run.ids.forEach((id,i) => {
+      const filled = window.RG3Fill(model,sensor.products[id]);
+      let node = 0, parent = -1, left = false;
+      while (tree[node].length > 1) {
+        parent = node;
+        const [j,cut,yes,no] = tree[node];
+        left = Math.fround((filled[j]-prep.mean[j])/prep.scale[j]) <= cut;
+        node = left ? yes : no;
       }
-    }
-    const top=m.bad[0].s, alarms=goodAtRecall(m,1);
-    return shortName+"에서 불량 최고점("+scoreLabel(top)+")이 기준("+scoreLabel(m.run.threshold)+")에 못 미쳤습니다. "+
-      (alarms ? "첫 불량을 잡으려면 양품 "+alarms+"개도 함께 걸립니다." : "이 점수까지 기준을 낮추면 양품 경보 없이 첫 불량을 잡습니다.");
+      if (!leaves.has(node)) leaves.set(node,{parent,left,goods:0,bad:[],fail:run.pred[i]});
+      const group = leaves.get(node);
+      if (run.truth[i]) group.bad.push(id);
+      else group.goods++;
+    });
+    const candidates = [...leaves.values()].filter(g => g.bad.length && g.fail === Number(wantFail) && (wantFail || g.goods));
+    candidates.sort((a,b) => {
+      if (!wantFail && (a.parent === 0) !== (b.parent === 0)) return a.parent === 0 ? -1 : 1;
+      return b.bad.length-a.bad.length || (wantFail ? a.goods-b.goods : b.goods-a.goods);
+    });
+    const leaf = candidates[0];
+    if (!leaf || leaf.parent < 0) return "결정나무는 같은 분기를 거친 제품을 모두 같은 등급으로 묶습니다. 한 분기 안에서 외관이 다른 제품을 구별하기 어렵습니다.";
+    const [j,cut] = tree[leaf.parent], feature = sensor.features[j];
+    const raw = cut*prep.scale[j]+prep.mean[j];
+    const unit = feature.unit === "s" ? "초" : " "+escape(feature.unit);
+    const condition = escape(feature.label)+" 약 "+number.format(raw)+unit+(leaf.left ? " 이하" : " 초과");
+    const reasons = [...new Set(leaf.bad.map(id=>window.RG3_VISION.products[id].reason))];
+    const bad = (reasons.length === 1 ? escape(reasons[0])+" " : "")+"불량 "+leaf.bad.length+"개";
+    if (wantFail) return "마지막에 "+condition+" 조건으로 나눈 가지에서 "+bad+"를 구분했습니다. 이 가지에 들어온 양품은 "+leaf.goods+"개였습니다.";
+    if (leaf.parent === 0) return condition+"면 결정나무가 다른 센서를 보지 않고 양품으로 판단합니다. "+bad+"도 양품 "+leaf.goods+"개와 이 조건이 같았습니다.";
+    return "결정나무는 마지막에 "+condition+"인 가지를 양품으로 묶었습니다. 앞선 조건까지 같았던 양품 "+leaf.goods+"개와 "+bad+"를 따로 구분할 수 없었습니다.";
   }
 
-  function imageComparison(m,peer,displayId) {
-    const n=m.tp, alarms=goodAtRecall(m,n), other=goodAtRecall(peer,n);
-    const describe=row=>escape(window.RG3_VISION.products[row.id].reason)+" "+escape(displayId(row.id));
-    const short=m.name.slice(4), otherName=peer.name.slice(4);
-    let mask="";
-    for (const row of m.bad.slice(0,n)) {
-      const scores=m.run.defectRegionScores?.[row.id]?.flat();
-      if (!scores || Math.min(...scores)>=m.run.threshold) continue;
-      const cell=scores.indexOf(Math.min(...scores));
-      const where=["위쪽","가운데","아래쪽"][Math.floor(cell/4)]+" 줄 "+["왼쪽 끝","왼쪽 두 번째","오른쪽 두 번째","오른쪽 끝"][cell%4];
-      mask=describe(row)+" 사진의 "+where+" 구역을 가리자 "+short+" 판정이 불량에서 양품으로 바뀌었습니다.";
-      break;
-    }
-    if (n===1 && m.bad[0].id===peer.bad[0].id) {
-      const intro=mask || describe(m.bad[0])+"은 두 모델 모두 잡았습니다.";
-      const uniqueTop=r=>r.bad.filter(row=>row.s===r.bad[0].s).length===1 && !r.good.includes(r.bad[0].s);
-      if (uniqueTop(m) && uniqueTop(peer)) {
-        const earlier=alarms<other?short:otherName;
-        return intro+" 불량 점수 순위는 "+short+" "+(alarms+1)+"위, "+otherName+" "+(other+1)+
-          "위여서 "+(earlier==="CNN"?"CNN이":"MLP가")+" 더 적은 경보로 같은 불량을 잡을 수 있었습니다.";
+  function regionLabel(cell) {
+    return ["위쪽","가운데","아래쪽"][Math.floor(cell/4)]+" 줄 "+["왼쪽 끝","왼쪽 두 번째","오른쪽 두 번째","오른쪽 끝"][cell%4];
+  }
+
+  function convolutionReason(m, displayId) {
+    const r = m.run;
+    const ids = r.ids.filter((id,i) => r.truth[i] && r.pred[i] === Number(m.tp > 0) && r.defectRegionScores?.[id]);
+    if (m.tp) {
+      for (const id of ids) {
+        const values = r.defectRegionScores[id].flat();
+        const lowest = Math.min(...values);
+        if (lowest >= r.threshold) continue;
+        const product = escape(window.RG3_VISION.products[id].reason)+" "+escape(displayId(id));
+        return "CNN은 같은 필터로 사진 곳곳에서 비슷한 모양을 찾을 수 있습니다. "+product+" 사진에서 "+regionLabel(values.indexOf(lowest))+"을 가리자 판정이 불량에서 양품으로 바뀌었습니다.";
       }
-      return intro+" 이 제품을 높은 점수부터 찾을 때 함께 걸리는 양품은 "+short+" "+alarms+"개, "+otherName+" "+other+"개입니다.";
+      return "CNN은 이웃한 픽셀의 모양을 같은 필터로 여러 위치에서 찾습니다. 위치가 조금 달라도 외관 특징을 포착할 수 있는 구조입니다.";
     }
-    return "높은 점수부터 불량 "+n+"개를 찾을 때 함께 걸리는 양품은 "+m.name+" "+alarms+"개, "+
-      peer.name+" "+other+"개입니다. "+(mask || (alarms<other?"불량이 높은 점수에 더 모여 양품 경보를 줄일 수 있었습니다.":"양품과 불량의 점수가 더 많이 겹쳤습니다."));
+    if (ids.length) {
+      const counts = Array(12).fill(0);
+      for (const id of ids) r.defectRegionScores[id].flat().forEach((p,i) => { if (p >= r.threshold) counts[i]++; });
+      const max = Math.max(...counts);
+      if (max) return "CNN이 놓친 불량 "+(max===ids.length?ids.length+"개 모두":ids.length+"개 중 "+max+"개")+" 같은 구역("+regionLabel(counts.indexOf(max))+")을 가리자 불량으로 바뀌었습니다. CNN이 이 위치의 모양에 민감해 가림 자체를 단서로 삼았을 수 있습니다.";
+    }
+    return "CNN은 사진을 단계마다 축소해 특징을 모읍니다. 이 과정에서 가는 자국이나 작은 끝단 차이가 희미해졌을 가능성이 있습니다.";
+  }
+
+  function modelReason(m, displayId, isBest) {
+    const trainBad = window.RG3_ANALYSIS.overview.fail-m.tp-m.fn;
+    if (!m.run.imputer) {
+      if (m.run.model === "cnn") return convolutionReason(m,displayId);
+      return "이미지 MLP는 사진을 펼쳐서 픽셀 위치마다 별도 가중치를 배웁니다. 불량 원본 "+trainBad+"장으로는 위치가 다른 비슷한 흠집을 같은 특징으로 익히기 어려웠을 수 있습니다.";
+    }
+    if (m.run.model === "dt") return treeReason(m,isBest);
+    const forest = m.run.model === "rf";
+    const mechanism = forest
+      ? "랜덤포레스트는 나무 100개를 썼지만, SMOTE로 만든 불량은 원본 "+trainBad+"개에서 나왔습니다."
+      : "MLP가 센서 24개의 조합을 배울 때 불량 원본은 "+trainBad+"개였습니다.";
+    const train = m.entry.trainingFit?.rocAuc, validation = m.entry.validationRocAuc;
+    if (Number.isFinite(train) && Number.isFinite(validation) && train-validation > .1) {
+      return mechanism+" 학습·교차검증 AUC 차이("+train.toFixed(2)+" → "+validation.toFixed(2)+")가 커서 학습 사례에 과적합했을 가능성이 있습니다.";
+    }
+    return mechanism+(forest ? " 나무를 늘려도 원본에 없던 불량 조건은 배울 수 없습니다." : " 소수 사례에만 나타난 센서 조합까지 불량의 특징으로 배웠을 가능성이 있습니다.");
   }
 
   function compareModels(sensorRun,displayId) {
@@ -120,44 +123,30 @@
     ].map(run=>modelProfile(run,(run.imputer?"텍스트 ":"이미지 ")+labels[run.model])).sort((a,b)=>b.f1-a.f1);
     const best=candidates[0].f1, worst=candidates[candidates.length-1].f1;
 
-    function point(label,score) {
-      const tied=candidates.filter(m=>m.f1===score);
-      let why;
-      if (tied.every(m=>m.fn===0 && m.tn===0)) {
-        why="학습에서 정한 기준이 시험 최저점 이하라 모든 제품에 경보를 냈습니다. 불량을 전부 잡아 F1이 높아졌지만 양품도 전부 불량으로 판정했습니다.";
-      } else {
-        why=tied.map(m=>{
-          const shortName=tied.every(r=>Boolean(r.run.imputer)===Boolean(m.run.imputer)) ? labels[m.run.model] : m.name;
-          if (!m.tp) return missedReason(m,shortName);
-          if (!m.run.imputer) {
-            const peer=candidates.find(r=>!r.run.imputer && r!==m);
-            if (goodAtRecall(m,m.tp)!==goodAtRecall(peer,m.tp)) return imageComparison(m,peer,displayId);
-          }
-          if (score===best) {
-            const runner=candidates.find(r=>r.f1<score);
-            return "판정 기준 "+scoreLabel(m.run.threshold)+" 이상으로 경보 범위를 좁혀 양품 "+m.tn+"개를 통과시켰습니다. "+
-              "불량 "+m.fn+"개도 놓쳤지만, "+runner.name+"보다 양품 오답이 "+(runner.fp-m.fp)+"개 적어 근소하게 앞섰습니다.";
-          }
-          const alarms=goodAtRecall(m,m.tp);
-          return "불량 "+m.tp+"개를 잡으려면 높은 점수부터 골라도 양품 "+alarms+"개가 함께 걸립니다. "+
-            "양품과 불량의 점수가 겹쳐 경보 기준만 조정해서는 둘을 가르기 어렵습니다.";
-        }).join(" ");
-      }
-      const names=tied.map(m=>m.name).join(" · ")+(tied.length>1?" (공동)":"");
-      return '<div><dt>'+label+'</dt><dd><strong>'+names+'</strong> <small>F1 '+score.toFixed(3)+'</small>'+
+    function point(label, value) {
+      const tied = candidates.filter(m=>m.f1===value);
+      const allAlarm = tied.every(m=>!m.fn && !m.tn);
+      const why = allAlarm
+        ? "검증에서 불량 F1이 가장 높았던 판정 기준을 적용하자 두 모델 모두 모든 제품에 경보를 냈습니다. 양품을 모두 틀려도 불량 재현율이 100%여서 낮은 F1로 공동 1위가 됐습니다."
+        : tied.map(m=>modelReason(m,displayId,value === best)).join(" ");
+      const names = tied.map(m=>m.name).join(" · ")+(tied.length>1?" (공동)":"");
+      return '<div><dt>'+label+'</dt><dd><strong>'+names+'</strong> <small>F1 '+value.toFixed(3)+'</small>'+
         '<span class="ia-why">이유 · '+why+'</span></dd></div>';
     }
     const answer='<dl class="ia-points">'+point("성능이 우수한 모델",best)+point("성능이 낮은 모델",worst)+'</dl>';
     const rows=candidates.map(m=>[m.name,m.tp+" / "+(m.tp+m.fn),m.fp+" / "+(m.fp+m.tn),m.f1.toFixed(3)]);
     const evidence=slide("models","5개 모델 비교","같은 시험 제품에서 어느 모델이 앞섰나?",
       grid(["모델","불량 정답 / 실제 불량","양품 오답 / 실제 양품","불량 F1"],rows,"같은 조건의 5개 모델 시험 결과")+
-      '<p>텍스트 모델은 같은 결측치 처리법을 사용합니다. 불량 F1은 불량 재현율과 정밀도의 조화평균입니다.</p>');
-    const cutoffRows=candidates.map(m=>[m.name,scoreLabel(m.run.threshold),scoreLabel(m.bad[0].s),goodAtRecall(m,1)+"개"]);
-    const cutoffs=slide("cutoffs","불량 점수와 경보 기준","첫 불량을 잡으려면 양품이 몇 개 포함되나?",
-      grid(["모델","실제 경보 기준","불량 최고점","함께 걸리는 양품"],cutoffRows,"시험 제품의 실제 불량 최고점과 같은 점수 이상인 양품")+
-      '<p>각 모델에서 가장 높은 점수를 받은 실제 불량까지 경보한다고 가정했습니다. 이 제품과 같거나 더 높은 점수를 받은 양품을 셉니다. 실제 판정에는 학습에서 정한 경보 기준을 사용했습니다.</p>');
-    return {answer,evidence:evidence+cutoffs};
+      '<p>텍스트 모델은 같은 결측치 처리법을 사용합니다. 순위는 불량의 정밀도와 재현율을 함께 반영하는 F1을 기준으로 매겼습니다.</p>');
+    const textModels = candidates.filter(m=>m.run.imputer && m.entry.trainingFit && Number.isFinite(m.entry.validationRocAuc));
+    const fitRows = textModels.map(({name,entry})=>[name,entry.trainingFit.rocAuc.toFixed(3),entry.validationRocAuc.toFixed(3),entry.testRocAuc.toFixed(3)]);
+    const generalization = fitRows.length ? slide("generalization","과적합 확인","학습한 제품에서만 양불을 잘 구분했나?",
+      grid(["텍스트 모델","학습 원본 AUC","교차검증 AUC","시험 AUC"],fitRows,"텍스트 모델이 학습한 제품과 처음 보는 제품에서의 분류 성능")+
+      '<p>ROC AUC가 1에 가까울수록 양품과 불량을 잘 구분합니다. 0.5는 무작위 분류 수준입니다. 학습 원본에는 SMOTE로 만든 제품을 제외했습니다. 교차검증에서는 각 제품을 학습할 때 보지 않은 모델로 판정했습니다.</p>'+
+      '<p>학습에 비해 검증·시험 성능이 크게 낮으면 과적합을 의심할 수 있습니다. 불량 원본이 적어 어떤 제품이 배정됐는지도 결과에 영향을 줄 수 있습니다.</p>') : "";
+    return {answer,evidence:evidence+generalization};
   }
+
 
   function overlappingProfile(groups, error) {
     const profiles = new Map();
