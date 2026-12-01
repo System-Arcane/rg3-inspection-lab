@@ -6,6 +6,7 @@ python sensor_experiment.py --dataset "<df3·분할표가 있는 팀프로젝트
 import argparse
 import json
 from pathlib import Path
+from build_dashboard import prepared_csv
 from tempfile import NamedTemporaryFile
 
 import numpy as np
@@ -172,7 +173,7 @@ def get_threshold(y, scores):
 
 
 def run(dataset, output):
-    raw_path = dataset / "labeled_data_v4_261129_RG3_RH_df3.csv"
+    raw_path = prepared_csv(dataset)
     df = pd.read_csv(raw_path, index_col="_id", na_values=["?", "--", "Na", "NONE"])
     splits = pd.read_csv(dataset / "RG3_RH_70대30_표본추출" / "제품ID_분할표.csv", index_col="_id")
     if not df.index.is_unique or not splits.index.is_unique or set(splits.index) != set(df.index):

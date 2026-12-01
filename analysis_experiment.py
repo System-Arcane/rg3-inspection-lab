@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+from build_dashboard import prepared_csv
 from tempfile import NamedTemporaryFile
 
 import numpy as np
@@ -41,7 +42,12 @@ def describe_test(run, df, missing):
         reasons.append({"reason": reason, "total": total, "detected": detected, "missed": total - detected})
     if sum(item["total"] for item in reasons) != int(y.sum()):
         raise ValueError("시험 불량 제품의 불량 사유가 누락됐습니다.")
-    return {"counts": counts(y, pred),
+    production_month = pd.to_datetime(rows.TimeStamp, errors="raise").dt.strftime("%Y-%m")
+    by_month = {}
+    for month in sorted(production_month.unique()):
+        mask = production_month.eq(month).to_numpy()
+        by_month[month] = counts(y[mask], pred[mask])
+    return {"counts": counts(y, pred), "byProductionMonth": by_month,
             "missing": {"with": counts(y[any_missing], pred[any_missing]),
                         "without": counts(y[~any_missing], pred[~any_missing])},
             "reasons": reasons}
@@ -116,7 +122,7 @@ def run(dataset, output, sensor_api=None):
         import sensor_experiment as sensor_api
     sensor_api.torch.set_num_threads(1)
     dataset, output = Path(dataset), Path(output)
-    df = pd.read_csv(dataset / "labeled_data_v4_261129_RG3_RH_df3.csv", index_col="_id",
+    df = pd.read_csv(prepared_csv(dataset), index_col="_id",
                      na_values=["?", "--", "Na", "NONE"])
     manifest = pd.read_csv(dataset / "RG3_RH_70대30_표본추출" / "제품ID_분할표.csv", index_col="_id")
     manifest = manifest.loc[df.index]

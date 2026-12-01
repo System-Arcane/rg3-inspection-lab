@@ -19,6 +19,59 @@ ROOT = Path(__file__).resolve().parent
 OFFLINE = "발표용_오프라인.html"
 
 
+def prepare_v6(raw_path, target):
+    """2026-12-01 수업 코드의 df3 생성 부분. 원본 29개 후보 수치 열에서 행별 IQR 이상치 4개 이상을 제외한다."""
+    import numpy as np
+    import pandas as pd
+    from tempfile import NamedTemporaryFile
+
+    data = pd.read_csv(raw_path)
+    if not data["PART_NAME"].eq("RG3 MOLD'G W/SHLD, RH").all():
+        raise ValueError("v6 원본에서 RG3 우측 몰딩 이외의 품목이 발견됐습니다.")
+    data = data.fillna({"Reason": "양품"}).replace(["", "?", "--", "NA", "nan", "Nan", "NaN"], np.nan)
+    data = data.drop_duplicates(subset="_id", keep="first")
+    data = data.loc[:, data.nunique(dropna=False).ne(1)]
+    zero_or_missing = data.replace([0, "0", "0.0"], np.nan).isna().all()
+    data = data.loc[:, ~zero_or_missing]
+    metadata = ["_id", "TimeStamp", "PART_FACT_PLAN_DATE", "PART_FACT_SERIAL", "PassOrFail", "Reason", "image_path"]
+    numeric = [
+        "Injection_Time", "Filling_Time", "Plasticizing_Time", "Cycle_Time", "Clamp_Close_Time",
+        "Cushion_Position", "Switch_Over_Position", "Plasticizing_Position", "Clamp_Open_Position",
+        "Max_Injection_Speed", "Max_Screw_RPM", "Average_Screw_RPM", "Max_Injection_Pressure",
+        "Max_Switch_Over_Pressure", "Max_Back_Pressure", "Average_Back_Pressure",
+        *(f"Barrel_Temperature_{i}" for i in range(1, 7)), "Hopper_Temperature", "Mold_Temperature_3",
+        "Mold_Temperature_4", "est_shear_rate_s_inv", "est_viscosity_Pa_s",
+        "scn_vp_fill_set_pct", "scn_hold_pressure_MPa"]
+    text = data[[col for col in metadata if col in data]].astype("str")
+    values = data[[col for col in numeric if col in data]].astype(float)
+    lower, upper = values.quantile(.25), values.quantile(.75)
+    spread = 1.5 * (upper - lower)
+    outliers = values.lt(lower - spread) | values.gt(upper + spread)
+    frame = pd.concat([text, values], axis=1).loc[outliers.sum(axis=1) < 4]
+    with NamedTemporaryFile("w", encoding="utf-8-sig", newline="", dir=target.parent,
+                            suffix=".tmp", delete=False) as handle:
+        temp = Path(handle.name)
+    try:
+        frame.to_csv(temp, index=False, encoding="utf-8-sig")
+        if not target.is_file() or target.read_bytes() != temp.read_bytes():
+            temp.replace(target)
+    finally:
+        temp.unlink(missing_ok=True)
+    return target
+
+
+def prepared_csv(dataset):
+    """v6 원본이 있으면 최신 전처리를 적용하고, 전처리 결과만 있는 제출 폴더도 지원한다."""
+    current = dataset / "labeled_data_v6_20261201_df3.csv"
+    raw = dataset / "labeled_data_v6_20261201.csv"
+    if raw.is_file():
+        return prepare_v6(raw, current)
+    for path in (current, dataset / "labeled_data_v4_261129_RG3_RH_df3.csv"):
+        if path.is_file():
+            return path
+    raise FileNotFoundError(f"v6 원본 또는 전처리된 RG3 df3 CSV를 찾을 수 없습니다: {dataset}")
+
+
 def ensure_split_manifest(dataset):
     """df3에서 세 분할을 재현한다. 기존 분할표가 있으면 제품별 배정을 검증한다."""
     from math import ceil
@@ -26,7 +79,7 @@ def ensure_split_manifest(dataset):
     import pandas as pd
     from sklearn.model_selection import train_test_split
 
-    source = dataset / "labeled_data_v4_261129_RG3_RH_df3.csv"
+    source = prepared_csv(dataset)
     frame = pd.read_csv(source, usecols=["_id", "TimeStamp", "image_path", "PassOrFail"])
     if not frame._id.is_unique or not frame.PassOrFail.isin(["Y", "N"]).all():
         raise ValueError("제품 ID와 합불 라벨을 확인하세요.")
@@ -73,12 +126,16 @@ def validate(site):
     if len(got_s) != len(expected_s) or set(got_s) != expected_s or len(got_v) != len(expected_v) or set(got_v) != expected_v:
         raise ValueError("필요한 센서 36개 또는 이미지 6개 조합이 누락됐습니다.")
     cohorts = {}
-    defect_count = {"random": 5, "systematic": 7, "stratified": 8}
+    from math import ceil
+    overview = analysis["overview"]
+    if overview["total"] != overview["pass"] + overview["fail"]:
+        raise ValueError("전체 제품 수와 양불 수가 다릅니다.")
+    test_count = ceil(overview["total"] * 0.30)
     for r in [*sensor["runs"], *vision["runs"]]:
-        if not (len(r["ids"]) == len(r["truth"]) == len(r["scores"]) == len(r["pred"]) == 178):
+        if not (len(r["ids"]) == len(r["truth"]) == len(r["scores"]) == len(r["pred"]) == test_count):
             raise ValueError("시험 결과 개수가 맞지 않습니다.")
         truth = dict(zip(r["ids"], r["truth"]))
-        if len(truth) != 178 or sum(truth.values()) != defect_count[r["split"]] or set(truth.values()) != {0, 1}:
+        if len(truth) != test_count or set(truth.values()) != {0, 1}:
             raise ValueError("시험 제품 ID 또는 불량 수가 다릅니다.")
         if truth != cohorts.setdefault(r["split"], truth):
             raise ValueError("입력 방식별로 짝지어진 제품 ID·양불 판정이 다릅니다.")
@@ -91,6 +148,11 @@ def validate(site):
         entry = analysis["runs"][key]
         if entry["counts"] != expected:
             raise ValueError(f"시험 집계와 결과 해석이 다릅니다: {key}")
+        if "byProductionMonth" in entry:
+            monthly = entry["byProductionMonth"]
+            if ({outcome: sum(group[outcome] for group in monthly.values()) for outcome in expected} != expected
+                    or any(not re.fullmatch(r"\d{4}-\d{2}", month) for month in monthly)):
+                raise ValueError(f"생산월별 집계와 시험 결과가 다릅니다: {key}")
         if "trainingFit" in entry:
             fit = entry["trainingFit"]
             good = analysis["overview"]["pass"] - expected["tn"] - expected["fp"]

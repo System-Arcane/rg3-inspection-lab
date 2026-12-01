@@ -5,6 +5,7 @@ python vision_experiment.py --dataset "팀프로젝트 자료" --output .
 import argparse
 import json
 from pathlib import Path
+from build_dashboard import prepared_csv
 
 import numpy as np
 import pandas as pd
@@ -24,7 +25,7 @@ SPLITS = {"random": "단순임의추출", "systematic": "계통추출", "stratif
 
 
 def read_manifest(dataset):
-    table = pd.read_csv(dataset / "labeled_data_v4_261129_RG3_RH_df3.csv", index_col="_id",
+    table = pd.read_csv(prepared_csv(dataset), index_col="_id",
                         usecols=["_id", "image_path", "PassOrFail", "Reason"])
     groups = pd.read_csv(dataset / "RG3_RH_70대30_표본추출" / "제품ID_분할표.csv", index_col="_id")
     if not table.index.is_unique or not groups.index.is_unique or set(table.index) != set(groups.index):
@@ -72,7 +73,7 @@ def read_images(table, groups, dataset, output):
                 # 사람이 검토하는 사진은 ROI의 실제 주변부와 끝단을 함께 볼 수 있게 원본 비율로 제공한다.
                 rgb.thumbnail((960, 768), Image.Resampling.LANCZOS)
                 rgb.save(directory / filename, "WEBP", quality=90, method=3)
-                records[uid] = {"reason": row.Reason, "image": f"assets/products/{filename}"}
+                records[uid] = {"number": i+1, "reason": row.Reason, "image": f"assets/products/{filename}"}
     return torch.from_numpy(views), records
 
 

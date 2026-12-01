@@ -14,3 +14,7 @@
 .pair-product[aria-pressed=true],.pair-product:hover,.pair-product:focus-visible {background:#1f2b44;border-color:#a7aeed;color:white;box-shadow:0 0 11px #727bdd38}
 @media(max-width:580px){.pair-headings{font-size:12px}.pair-outcome {font-size:11px;gap:4px;padding:5px}.pair-outcome i{width:4px;height:4px}.pair-product {padding:5px 9px;font-size:11px}.pair-bed{min-height:175px;height:calc(12px + var(--pair-rows)*31px)}}
 @media(prefers-reduced-motion:reduce){.pair-edge{transition:none}}
+
+.pair-pager {display:flex;align-items:center;justify-content:center;gap:10px;margin-top:4px;font-size:12px;color:#b9c9db;font-variant-numeric:tabular-nums}
+.pair-pager button {padding:1px 9px;border:1px solid #34465b;border-radius:4px;background:#111b29;color:#b6eaf4;cursor:pointer}
+.pair-pager button:disabled {opacity:.35;cursor:default}

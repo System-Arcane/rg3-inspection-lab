@@ -13,6 +13,8 @@ from build_dashboard import static_page_files
 
 def model_section(module, function, end, parameters="dataset, output"):
     source = (ROOT / module).read_text(encoding="utf-8")
+    # prepared_csv is included once in the shared helpers of the standalone script.
+    source = source.replace("from build_dashboard import prepared_csv\n", "")
     code = source.split('if __name__ == "__main__":')[0].rstrip()
     return f"def {function}({parameters}):\n" + textwrap.indent(code + "\n" + end + "\n", "    ")
 
@@ -44,7 +46,7 @@ def build():
     import io
     import zipfile
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--dataset", type=Path, required=True, help="df3 CSV와 images 폴더가 있는 위치")
+    parser.add_argument("--dataset", type=Path, required=True, help="v6 원본 또는 df3 CSV와 images 폴더가 있는 위치")
     parser.add_argument("--output", type=Path, default=Path("발표사이트"), help="사이트와 오프라인 HTML을 저장할 위치")
     args = parser.parse_args()
     dataset, site = args.dataset.resolve(), args.output.resolve()

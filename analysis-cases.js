@@ -99,10 +99,19 @@
     const trainBad = window.RG3_ANALYSIS.overview.fail-m.tp-m.fn;
     if (!m.run.imputer) {
       if (m.run.model === "cnn") return convolutionReason(m);
+      if (isBest) return "이미지 MLP는 각 위치의 색을 함께 봅니다. 같은 방향으로 정렬한 제품 사진에서는 특정 위치의 외관 차이가 단서가 될 수 있습니다. 이번 시험에서 불량 "+(m.tp+m.fn)+"개 중 "+m.tp+"개를 맞혔습니다.";
       return "이미지 MLP는 사진을 펼쳐서 픽셀 위치마다 별도 가중치를 배웁니다. 불량 원본 "+trainBad+"장으로는 위치가 다른 비슷한 흠집을 같은 특징으로 익히기 어려웠을 수 있습니다.";
     }
     if (m.run.model === "dt") return treeReason(m,isBest);
     const forest = m.run.model === "rf";
+    if (isBest) {
+      const first = m.entry.importance[0];
+      const method = forest
+        ? "랜덤포레스트는 센서 조건을 여러 방식으로 나눈 나무들의 판정을 모읍니다."
+        : "MLP는 여러 센서값이 함께 변하는 패턴을 학습합니다.";
+      return method+(first.deltaAP>0 ? " 검증에서 가장 많이 참고한 값은 "+escape(first.label)+"였습니다." : "")+
+        " 이 조합은 불량 "+(m.tp+m.fn)+"개 중 "+m.tp+"개를 잡고, 양품 "+(m.fp+m.tn)+"개 중 "+m.fp+"개에 경보를 냈습니다.";
+    }
     const mechanism = forest
       ? "랜덤포레스트는 나무 100개를 썼지만, SMOTE로 만든 불량은 원본 "+trainBad+"개에서 나왔습니다."
       : "MLP가 센서 24개의 조합을 배울 때 불량 원본은 "+trainBad+"개였습니다.";
@@ -126,7 +135,7 @@
       const tied = candidates.filter(m=>m.f1===value);
       const allAlarm = tied.every(m=>!m.fn && !m.tn);
       const why = allAlarm
-        ? "검증에서 불량 F1이 가장 높았던 판정 기준을 적용하자 두 모델 모두 모든 제품에 경보를 냈습니다. 양품을 모두 틀려도 불량 재현율이 100%여서 낮은 F1로 공동 1위가 됐습니다."
+        ? "검증에서 F1이 가장 높았던 기준을 적용하자 시험 제품 전체에 경보를 냈습니다. 실제 불량과 함께 양품도 모두 불량으로 판정했습니다."
         : tied.map(m=>modelReason(m,value === best)).join(" ");
       const names = tied.map(m=>m.name).join(" · ")+(tied.length>1?" (공동)":"");
       return '<div><dt>'+label+'</dt><dd><strong>'+names+'</strong> <small>F1 '+value.toFixed(3)+'</small>'+
@@ -186,67 +195,78 @@
       mlp:families.get("이미지 MLP").find(p=>p.run.split===split)
     }));
     const spatial = window.RG3_VISION.spatialControl.splits;
-    function reason(family,high) {
-      const first=family.profiles[0];
-      if (high && family.name==="이미지 CNN") {
-        const {cnn,mlp}=imagePairs.find(pair=>pair.split==="random");
-        const detectedIds=m=>m.run.ids.filter((id,i)=>m.run.truth[i] && m.run.pred[i]);
-        const cnnIds=detectedIds(cnn), mlpIds=detectedIds(mlp);
-        const sameProduct=cnnIds.length===1 && mlpIds.length===1 && cnnIds[0]===mlpIds[0];
-        const hits=sameProduct ? "두 모델 모두 같은 불량 1개를 찾았습니다." :
-          "불량 "+(cnn.tp+cnn.fn)+"개 중 CNN은 "+cnn.tp+"개, 이미지 MLP는 "+mlp.tp+"개를 찾았습니다.";
-        const fewerMistakes=sameProduct && cnn.fp<mlp.fp ? " 양품을 덜 틀린 CNN의 F1이 더 높았습니다." : "";
-        return "CNN은 몰딩 끝이 덜 채워진 모양을 사진의 여러 위치에서 찾을 수 있습니다. "+
-          "단순임의추출에서 "+hits+" 양품 오답은 CNN "+cnn.fp+"개, 이미지 MLP "+mlp.fp+"개였습니다."+fewerMistakes;
+    function reason(family, high) {
+      const examples=family.profiles.filter(p=>p.run.split==="stratified");
+      const example=examples.reduce((a,b)=>a.run.ap>=b.run.ap?a:b);
+      let method, condition="층화추출";
+      if (example.run.imputer) {
+        const names={mean:"평균값",median:"중앙값",tree:"결정나무",linear:"선형회귀"};
+        condition+=" · "+names[example.run.imputer]+" 대치";
+        const first=example.entry.importance[0];
+        method=first.deltaAP>0
+          ? "이 조건에서 모델이 가장 많이 참고한 값은 "+escape(first.label)+"입니다."
+          : "검증에서는 센서 한 개의 뚜렷한 영향이 확인되지 않았습니다.";
+        const fit=example.entry.trainingFit?.rocAuc, valid=example.entry.validationRocAuc;
+        const months=Object.entries(example.entry.byProductionMonth || {}).filter(([,c])=>c.tp+c.fn>0);
+        const caught=months.find(([,c])=>c.fn===0), missed=months.find(([,c])=>c.tp===0);
+        if (high && caught && missed) {
+          return method+" "+Number(caught[0].slice(5))+"월 불량 "+caught[1].tp+"개는 모두 잡았고, "+
+            Number(missed[0].slice(5))+"월 불량 "+missed[1].fn+"개는 모두 놓쳤습니다. 특정 생산월의 공정 조건을 구분한 결과일 수 있습니다.";
+        }
+        if (!high && Number.isFinite(fit) && Number.isFinite(valid) && fit-valid>0.1) {
+          method="학습 AUC "+fit.toFixed(2)+", 교차검증 AUC "+valid.toFixed(2)+"로 새 제품에서 구분 능력이 떨어졌습니다.";
+        }
+      } else {
+        method=example.run.model==="cnn"
+          ? "CNN은 사진 여러 위치에서 몰딩 윤곽이나 표면 자국 같은 모양을 찾습니다."
+          : "이미지 MLP는 사진을 한 줄로 펼쳐 각 위치의 색을 조합합니다.";
+        if (!high && example.fp>example.tp && example.fp+example.tp) {
+          return method+" "+condition+"에서 불량이라고 한 "+(example.fp+example.tp)+"개 중 "+example.fp+
+            "개가 양품이었습니다. 경보 중 실제 불량의 비율이 낮아 F1이 떨어졌습니다.";
+        }
       }
-      if (first.run.imputer && first.entry.trainingFit) {
-        const train=mean(family.profiles.map(p=>p.entry.trainingFit.rocAuc));
-        const validation=mean(family.profiles.map(p=>p.entry.validationRocAuc));
-        const bad=family.profiles.map(p=>window.RG3_ANALYSIS.overview.fail-p.tp-p.fn);
-        return '학습에 쓴 불량 원본은 분할당 '+Math.min(...bad)+'~'+Math.max(...bad)+'개였습니다. 학습 AUC '+train.toFixed(3)+'에 비해 교차검증 AUC가 '+validation.toFixed(3)+'에 그쳐 학습 사례에 과적합했을 가능성이 있습니다.';
-      }
-      const strongest=family.profiles.reduce((a,b)=>a.f1>=b.f1?a:b);
-      return escape(splitNames[strongest.run.split])+'추출 사례 · '+modelReason(strongest,high);
+      return method+" "+condition+"에서 불량 "+(example.tp+example.fn)+"개 중 "+example.tp+
+        "개를 잡았고, 양품 "+(example.tn+example.fp)+"개 중 "+example.fp+"개에 경보를 냈습니다.";
     }
     function point(label,family,high) {
       return '<div><dt>'+label+'</dt><dd><strong>'+family.name+'</strong> <small>평균 F1 '+family.meanF1.toFixed(3)+
         '</small><span class="ia-why">'+reason(family,high)+'</span></dd></div>';
     }
-    const completeDetection=Array.from(families.values()).flat().filter(p=>p.run.imputer && p.tp>0 && p.fn===0);
-    const leastFalseAlarms=completeDetection.sort((a,b)=>a.fp/(a.fp+a.tn)-b.fp/(b.fp+b.tn))[0];
-    let useText="모든 시험 불량을 미리 찾아낸 텍스트 모델 조합은 없었습니다.";
-    if (leastFalseAlarms) {
-      const {fp,tn}=leastFalseAlarms;
-      useText="불량을 모두 미리 잡은 조합 중 양품 오답률이 가장 낮았던 경우에도 양품 "+
-        (fp+tn)+"개 중 "+fp+"개에 경보를 냈습니다.";
-    }
-    const useCase='<p class="ia-screening"><strong>텍스트 모델만 써도 될까?</strong> '+useText+
-      ' 현재 결과로는 외관검사를 유지하고, 먼저 검사할 제품을 고르는 용도로 검토할 수 있습니다.</p>';
+    const splitProfiles=ranked.flatMap(f=>f.profiles.filter(p=>p.run.split==="stratified"));
+    const bestValidation=rows=>rows.reduce((a,b)=>a.run.ap>=b.run.ap?a:b);
+    const text=bestValidation(splitProfiles.filter(p=>p.run.imputer));
+    const photo=bestValidation(splitProfiles.filter(p=>!p.run.imputer));
+    const chosenImputer = {mean:"평균값",median:"중앙값",tree:"결정나무",linear:"선형회귀"}[text.run.imputer];
+    const photoHits=new Set(photo.run.ids.filter((id,i)=>photo.run.truth[i] && photo.run.pred[i]));
+    const sharedHits=text.run.ids.filter((id,i)=>text.run.truth[i] && text.run.pred[i] && photoHits.has(id)).length;
+    const useCase='<p class="ia-screening"><strong>텍스트 모델만 써도 될까?</strong> 층화추출에서 검증 AP로 고른 '+text.name+
+      '('+chosenImputer+' 대치)는 외관검사 전 불량 '+(text.tp+text.fn)+'개 중 '+text.tp+'개를 잡았고 양품 '+(text.fp+text.tn)+'개 중 '+text.fp+
+      '개에 경보를 냈습니다. '+photo.name+'의 불량 정답 '+photo.tp+'개 중 같은 제품은 '+sharedHits+'개였습니다.</p>';
     const answer='<dl class="ia-points">'+point('전체 평균 F1이 가장 높은 모델',ranked[0],true)+
       point('전체 평균 F1이 가장 낮은 모델',ranked[ranked.length-1],false)+'</dl>'+useCase;
     const headers=['모델',...Object.values(splitNames),'평균'];
     const f1=slide('overall-f1','전체 모델 F1 비교','세 추출 방식에서 실제 불량을 얼마나 잘 구분했나?',
       grid(headers,ranked.map(f=>[f.name,...[...f.f1,f.meanF1].map(n=>n.toFixed(3))]),'세 추출 방식별 시험 F1과 평균')+
-      '<p>텍스트 모델은 각 추출 방식에서 네 결측치 처리법의 F1을 먼저 평균냈습니다. 마지막 열은 세 추출 방식을 같은 비중으로 평균낸 값입니다. 추출 방식 간에 시험 제품이 겹치므로 제품 수를 합산하지 않았습니다.</p>');
+      '<p>텍스트 모델은 각 추출 방식에서 네 결측치 처리법의 F1을 먼저 평균냈습니다. 마지막 열은 세 추출 방식의 평균입니다. 위 설명의 사례는 층화추출이며, 텍스트 모델의 대치 방법은 해당 모델의 학습 검증 AP로 골랐습니다.</p>');
     const auc=slide('overall-auc','전체 모델 AUC 비교','판정 기준을 바꿔 보아도 양품과 불량을 구분할 수 있나?',
       grid(headers,ranked.map(f=>[f.name,...[...f.auc,f.meanAuc].map(n=>n.toFixed(3))]),'세 추출 방식별 시험 ROC AUC와 평균')+
       '<p>AUC는 1에 가까울수록 양불을 잘 구분하며 0.5는 무작위 수준입니다. F1과 같은 방식으로 평균을 냈습니다.</p>');
     const cnn=families.get('이미지 CNN');
-    const reasons=[...new Set(['가스','미성형','초기허용불량',...cnn.flatMap(p=>p.entry.reasons.map(r=>r.reason))])];
+    const reasons=[...new Set(cnn.flatMap(p=>p.entry.reasons.map(r=>r.reason)))];
     const rows=splits.map(split=>{
       const p=cnn.find(profile=>profile.run.split===split);
       return [splitNames[split],...reasons.map(name=>{
         const r=p.entry.reasons.find(x=>x.reason===name);
-        return r?r.detected+' / '+r.total:'—';
+        return r?.total?r.detected+' / '+r.total:'—';
       }),p.fp+' / '+(p.fp+p.tn)];
     });
-    const types=slide('overall-types','이미지 CNN의 불량 유형별 판정','이미지 CNN이 잡은 불량은 추출 방식에 따라 달랐습니다.',
+    const types=slide('overall-types','이미지 CNN의 불량 유형별 판정','이미지 CNN은 어떤 불량을 잡았나?',
       grid(['추출 방식',...reasons.map(escape),'양품 오답 / 양품'],rows,'이미지 CNN의 유형별 불량 정답 수와 양품 오답 수')+
       '<p>불량 유형 열은 검출 수 / 실제 불량 수입니다. 같은 이미지 CNN도 시험 제품과 학습 자료가 달라지면 검출 결과가 달라졌습니다. —는 해당 유형이 시험에 없었다는 뜻입니다.</p>');
     const pairRows=imagePairs.flatMap(({split,cnn,mlp})=>[cnn,mlp].map(m=>[
       splitNames[split],m.run.model.toUpperCase(),m.tp+" / "+(m.tp+m.fn),m.fp+" / "+(m.fp+m.tn),
       m.tp+m.fp?(100*m.tp/(m.tp+m.fp)).toFixed(1)+"%":"경보 없음",m.f1.toFixed(3)]));
-    const comparison=slide('image-errors','같은 사진의 오답 비교','CNN은 왜 평균 F1이 더 높았나?',
+    const comparison=slide('image-errors','같은 사진의 오답 비교','같은 제품을 본 CNN과 이미지 MLP는 무엇을 맞혔나?',
       grid(['추출','이미지 모델','불량 정답 / 불량','양품 오답 / 양품','불량 정밀도','F1'],pairRows,'같은 시험 사진에 대한 CNN과 이미지 MLP의 판정')+
       '<p>F1은 불량을 몇 개 잡았는지와 불량 경보를 얼마나 믿을 수 있는지를 함께 평가합니다. 같은 추출 방식의 두 모델은 같은 제품 사진으로 시험했습니다.</p>');
     const spatialRows = splits.map(split => [splitNames[split],
@@ -254,7 +274,7 @@
     const shapeTest = slide('pixel-layout','사진의 픽셀 배치 실험','사진의 모양이 CNN의 양불 구분에 도움이 됐나?',
       grid(['추출 방식','원래 사진 AUC','픽셀을 섞은 사진 AUC'],spatialRows,'같은 제품에서 픽셀 배치에 따른 CNN 판별력 비교')+
       '<p>각 픽셀의 색을 그대로 두고 위치만 같은 순서로 뒤섞었습니다. 같은 CNN을 같은 제품으로 다시 학습한 뒤 시험했습니다. AUC가 클수록 양품과 불량을 잘 구분합니다.</p>'+
-      '<p>계통·층화추출에서는 원래 사진이 유리했고 단순임의추출에서는 섞은 사진이 유리했습니다. 이 실험은 픽셀 배치의 영향을 보여 줍니다. 모델이 어느 결함을 보았는지는 별도로 확인해야 합니다.</p>');
+      '<p>세 추출 방식 중 원래 사진의 AUC가 더 높았던 경우는 '+splits.filter(split=>spatial[split].originalAuc>spatial[split].permutedAuc).length+'개입니다. 이 실험은 사진의 배치가 판별에 미친 영향을 확인합니다.</p>');
     return {answer,evidence:comparison+shapeTest+f1+auc+types};
   }
 
@@ -263,7 +283,8 @@
     const featureIndexes = measures.map(m=>source.features.findIndex(f=>f.key===m.key));
     const imageById = new Map(imageRun.ids.map((id,i)=>[id, imageRun.pred[i]]));
     const groups = {tn:[],tp:[],fn:[],fp:[]};
-    const reasons = new Map(["가스","미성형","초기허용불량"].map(r=>[r, {total:0,text:0,image:0}]));
+    const key = [sensorRun.imputer,sensorRun.split,sensorRun.model].join("|");
+    const reasons = new Map(window.RG3_ANALYSIS.runs[key].reasons.map(({reason})=>[reason, {total:0,text:0,image:0}]));
     sensorRun.ids.forEach((id,i)=>{
       const defect = sensorRun.truth[i], textFail = sensorRun.pred[i], imageFail = imageById.get(id);
       const key = defect ? (textFail ? "tp" : "fn") : (textFail ? "fp" : "tn");
@@ -312,12 +333,12 @@
       ["두 모델 모두 놓침", groups.fn.filter(row=>!row.imageFail)]
     ];
     const pairedRows=matches.map(([label,products])=>[
-      label,products.length+"개",products.length ? products.map(({id,reason})=>
+      label,products.length+"개",products.length ? products.slice(0,3).map(({id,reason})=>
         '<span title="'+escape(id)+'">'+escape(displayId(id))+' · '+escape(reason)+'</span>').join(", ") : "—"
     ]);
     const pairedEvidence=slide("paired","같은 불량 제품 대조","두 모델이 같은 불량 제품을 맞혔나?",
       '<p>외관검사에서 불량으로 확인된 '+defects+'개의 제품 ID를 기준으로, 선택한 두 모델의 판정을 대조했습니다.</p>'+
-      grid(["판정 결과","제품 수","제품 번호 · 불량 유형"],pairedRows,"실제 불량 제품에서 두 모델의 판정 대조"));
+      grid(["판정 결과","제품 수","제품 예시 (최대 3개) · 불량 유형"],pairedRows,"실제 불량 제품에서 두 모델의 판정 대조"));
 
     const reasonRows=Array.from(reasons, ([reason,v])=>[escape(reason),v.total+"개",v.total?v.text+"개":"—",v.total?v.image+"개":"—"]);
     const reasonTable=slide("types","불량 유형별 비교","어떤 종류의 불량을 잡았나?",

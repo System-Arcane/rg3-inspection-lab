@@ -75,7 +75,8 @@
   function pipeline() { return sensor.models[[state.imputer, state.split, state.model].join("|")]; }
   function photo(id) {
     const el = element("img");
-    el.src = vision.products[id].image;
+    const path = vision.products[id].image;
+    el.src = path.startsWith("assets/products/") ? path+"?v=v6-20261201" : path;
     el.alt = displayId(id) + "의 합성 외관 이미지";
     el.decoding = "async";
     return el;
@@ -221,8 +222,8 @@
         location.hash = "analysis/products";
       }
     });
-    $("cohort").textContent = splits[state.split] + " · 시험 " + rows.length + "개 중 불량 " + (tp + fn) + "개" +
-      (textMode ? "" : " · 사진별 예측과 제품의 PassOrFail 대조");
+    $("cohort").textContent = splits[state.split] + " · 전체 " + window.RG3_ANALYSIS.overview.total + "개 → 시험 " + rows.length + "개(불량 " + (tp + fn) + "개)" +
+      (textMode ? "" : " · 합성 외관 이미지 · 제품별 PassOrFail 대조");
     renderScores(textMode, run);
   }
   function drawAccuracyMatrix(textMode, selected) {
@@ -466,7 +467,7 @@
   }
   function init() {
     if (!sensor?.runs?.length || !vision?.runs?.length || !window.RG3Predict) throw Error("실험 결과 또는 예측 모듈을 읽을 수 없습니다.");
-    numbers = new Map(Object.keys(vision.products).sort().map((id, i) => [id, i + 1]));
+    numbers = new Map(Object.keys(vision.products).sort().map((id, i) => [id, vision.products[id].number ?? i + 1]));
     options($("imputer"), imputers); options($("split"), splits); options($("sensor-model"), textModels);
     options($("vision-model"), imageModels);
     [["imputer", "imputer"], ["split", "split"], ["sensor-model", "model"], ["vision-model", "image"]].forEach(([id, key]) => {

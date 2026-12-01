@@ -39,7 +39,8 @@
   function maskedPhotoEvidence(split, displayId) {
     const runs = window.RG3_VISION.runs.filter(r => r.split === split);
     if (!runs.every(r => r.defectRegionScores)) return "";
-    const defectIds = Object.keys(runs[0].defectRegionScores).sort();
+    const photos = window.RG3_VISION.products;
+    const defectIds = Object.keys(runs[0].defectRegionScores).sort((a,b) => (photos[a].number ?? 0)-(photos[b].number ?? 0) || a.localeCompare(b));
     const detected = (run,id) => run.pred[run.ids.indexOf(id)] === 1;
     const id = defectIds.find(id => runs.every(r => detected(r,id)))
       || defectIds.find(id => runs.some(r => detected(r,id))) || defectIds[0];

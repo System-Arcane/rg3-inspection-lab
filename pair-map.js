@@ -5,7 +5,11 @@
   function render(host, products, selected, productLabel, onSelect) {
     const graph = document.createElement("div");
     graph.className = "pair-network";
-    graph.style.setProperty("--pair-rows", products.length);
+    const pageSize = 6;
+    const page = Math.floor(Math.max(0, products.findIndex(row => row.id === selected)) / pageSize);
+    const start = page * pageSize;
+    const visible = products.slice(start, start + pageSize);
+    graph.style.setProperty("--pair-rows", visible.length);
     const headings = document.createElement("div");
     headings.className = "pair-headings";
     for (const label of ["텍스트 모델", "실제 불량 제품", "이미지 모델"]) {
@@ -19,7 +23,7 @@
     chart.setAttribute("viewBox", "0 0 1000 1000");
     chart.setAttribute("preserveAspectRatio", "none");
     chart.setAttribute("aria-hidden", "true");
-    const indexToY = i => (i + .5) / products.length * 1000;
+    const indexToY = i => (i + .5) / visible.length * 1000;
     const sideY = hit => hit ? 270 : 730;
     const paths = new Map();
     function activate(id) {
@@ -37,7 +41,7 @@
       chart.append(path);
       return path;
     }
-    products.forEach((row, i) => paths.set(row.id, [connect(row, i, "s"), connect(row, i, "v")]));
+    visible.forEach((row, i) => paths.set(row.id, [connect(row, i, "s"), connect(row, i, "v")]));
     bed.append(chart);
     for (const side of ["s", "v"]) {
       for (const hit of [true, false]) {
@@ -50,7 +54,7 @@
         status.append(dot, label, count); bed.append(status);
       }
     }
-    products.forEach((row,i) => {
+    visible.forEach((row,i) => {
       const point = document.createElement("button");
       point.type = "button";
       point.className = "pair-product";
@@ -69,6 +73,26 @@
     });
     activate(selected);
     graph.append(headings, bed);
+    if (products.length > pageSize) {
+      const nav = document.createElement("div");
+      nav.className = "pair-pager";
+      nav.setAttribute("role", "group");
+      nav.setAttribute("aria-label", "불량 제품 연결도 페이지");
+      const range = document.createElement("span");
+      range.textContent = "전체 불량 "+products.length+"개 중 "+(start+1)+"–"+(start+visible.length);
+      for (const [direction, label, symbol] of [[-1,"이전 제품","←"],[1,"다음 제품","→"]]) {
+        const button = document.createElement("button");
+        const target = products[start + direction*pageSize];
+        button.type = "button";
+        button.setAttribute("aria-label",label);
+        button.textContent = symbol;
+        button.disabled = !target;
+        button.addEventListener("click",()=>onSelect(target.id));
+        if (direction===1) nav.append(range);
+        nav.append(button);
+      }
+      graph.append(nav);
+    }
     host.replaceChildren(graph);
   }
   window.RG3PairMap={render};
