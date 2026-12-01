@@ -30,6 +30,7 @@
 .ia-answer p+p {margin-top:5px}
 .ia-answer .ia-secondary {color:#bdd0df}
 .ia-case-summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(14px,2vw,30px)}
+.ia-answer p + .ia-case-summary {margin-top:8px}
 .ia-case-summary > div+div {padding-left:clamp(14px,2vw,30px);border-left:1px solid var(--ia-rule)}
 .ia-case-summary > div > b {display:block;line-height:1.4;margin-bottom:5px;color:var(--ia-cyan);font-size:.86em}
 .ia-case-summary > div+div > b,.ia-case-summary > div+div strong {color:var(--ia-amber)}

@@ -17,8 +17,10 @@
     if (found + falseAlarms === rows.length) {
       answer = "시험 제품 "+rows.length+"개 모두에 경보를 냈습니다. 불량 "+found+"개를 잡았지만 양품 "+falseAlarms+"개도 전부 불량으로 판정했습니다.";
     } else {
-      const sensor = found === 0 ? "센서 모델은 실제 불량 "+defects.length+"개를 모두 놓쳤습니다." :
-        "센서 모델은 실제 불량 "+defects.length+"개 중 "+found+"개를 외관검사 전에 잡았습니다.";
+      let sensor;
+      if (found===0) sensor="센서 모델은 실제 불량 "+defects.length+"개를 모두 놓쳤습니다.";
+      else if (found===defects.length) sensor="센서 모델은 실제 불량 "+found+"개를 모두 찾았지만 양품 "+(rows.length-defects.length)+"개 중 "+falseAlarms+"개에도 경보를 냈습니다.";
+      else sensor="미리 잡은 불량은 "+found+"개입니다. 센서 판정만으로 출하했다면 나머지 불량 "+(defects.length-found)+"개는 통과했을 것입니다.";
       let match;
       if (!imageHits.length) {
         match = "사진으로 검사한 이미지 모델은 실제 불량을 한 개도 찾지 못했습니다.";

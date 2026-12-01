@@ -32,6 +32,21 @@
     return '<section class="ia-case-part" data-case-part="'+key+'" data-ia-slide="'+label+'"><h3>'+title+'</h3>'+contents+'</section>';
   }
 
+  function overlappingProfile(groups, error) {
+    const profiles = new Map();
+    for (const [key,rows] of Object.entries(groups)) {
+      for (const {values} of rows) {
+        if (!values.every(Number.isFinite)) continue;
+        const pair=values.join("|");
+        if (!profiles.has(pair)) profiles.set(pair,{values,tn:0,tp:0,fn:0,fp:0});
+        profiles.get(pair)[key]++;
+      }
+    }
+    return [...profiles.values()].filter(p=>p[error] && p.tn+p.fp && p.tp+p.fn)
+      .sort((a,b)=>b[error]-a[error] || (b.tn+b.fp)-(a.tn+a.fp) ||
+        a.values[0]-b.values[0] || a.values[1]-b.values[1])[0];
+  }
+
   function build({sensorRun, imageRun, displayId}) {
     const source = window.RG3_SENSOR, photos = window.RG3_VISION.products;
     const featureIndexes = measures.map(m=>source.features.findIndex(f=>f.key===m.key));
@@ -58,29 +73,38 @@
         return {n:observed.length, median:median(observed)};
       });
     }
-    const reasonText = found => Array.from(reasons, ([reason, v])=>[reason,found?v.text:v.total-v.text])
-      .filter(([,count])=>count>0).map(([reason,count])=>escape(reason)+" "+count+"개").join(" · ");
     const goods = groups.tn.length+groups.fp.length, defects = groups.tp.length+groups.fn.length;
-    const right = groups.tp.length
-      ? "불량 "+defects+"개 중 <strong>"+reasonText(true)+"</strong>를 잡았습니다."
-      : "";
-    const wrong = groups.fn.length
-      ? "<strong>"+reasonText(false)+"</strong>를 놓쳤습니다."
-      : "놓친 불량은 <strong>0개</strong>였습니다.";
-    const comparison = groups.fn.length ? [groups.tp.length ? "tp" : "tn", "fn"] : ["tp","fp"];
-    const [leftKey,rightKey] = comparison;
-    const [left,rightValue] = comparison.map(key=>stats[key][0].median);
-    let observation = "";
-    if (left!==null && rightValue!==null) {
-      const lv=quantity(left,measures[0]), rv=quantity(rightValue,measures[0]);
-      observation = lv===rv
-        ? outcomes[leftKey]+"과 "+outcomes[rightKey]+"의 충진 시간 중앙값은 모두 <strong>"+lv+"</strong>였습니다."
-        : "충진 시간 중앙값은 "+outcomes[leftKey]+"에서 <strong>"+lv+"</strong>, "+outcomes[rightKey]+"에서 <strong>"+rv+"</strong>였습니다.";
+    const goodRate=groups.tn.length/goods, defectRate=groups.tp.length/defects;
+    const weakDefects=defectRate<goodRate, error=weakDefects?"fn":"fp";
+    const profile=overlappingProfile(groups,error);
+    let takeaway="", detail="";
+    if (profile) {
+      const nGood=profile.tn+profile.fp, nBad=profile.tp+profile.fn;
+      const missedShortShot=groups.fn.some(row=>row.reason==="미성형" && row.values.every((v,i)=>v===profile.values[i]));
+      takeaway = weakDefects
+        ? (missedShortShot ? "충진 시간과 최대 사출 압력이 양품과 같아도 제품이 끝까지 성형됐다고 볼 수 없었습니다."
+          : "충진 시간과 최대 사출 압력이 양품과 같아도 외관 불량이 통과했습니다.")
+        : "충진 시간과 최대 사출 압력만으로는 경보가 필요한 제품을 좁히기 어렵습니다.";
+      const readings=quantity(profile.values[0],measures[0])+"·"+quantity(profile.values[1],measures[1]);
+      detail = weakDefects
+        ? readings+"인 양품은 "+nGood+"개였습니다. 같은 값을 보인 불량 "+nBad+"개 중 "+profile.fn+"개가 양품으로 통과했습니다."
+        : readings+"에서 불량 "+nBad+"개 중 "+profile.tp+"개, 양품 "+nGood+"개 중 "+profile.fp+"개에 경보를 냈습니다.";
+    } else {
+      takeaway="이번 시험에서 양품 정답률은 "+Math.round(100*goodRate)+"%, 불량 검출률은 "+Math.round(100*defectRate)+"%였습니다.";
     }
-    const answer = '<div class="ia-case-summary"><div><b>잘 맞힌 제품</b><p>양품 '+goods+'개 중 <strong>'+groups.tn.length+
-      '개</strong>를 맞혔습니다. '+right+'</p></div><div><b>놓치거나 잘못 경보한 제품</b><p>'+wrong+
-      ' 양품 <strong>'+groups.fp.length+'개</strong>에 불량 경보를 냈습니다.</p></div></div>'+
-      (observation?'<p class="ia-case-observation">'+observation+'</p>':'');
+    const defectTypes = [...reasons].filter(([,v])=>v.total>0).sort((a,b)=>a[1].text/a[1].total-b[1].text/b[1].total);
+    const typeResult=defectTypes.map(([reason,v])=>{
+      const label=escape(reason);
+      if (!v.text) return label+" "+v.total+"개 모두 놓침";
+      if (v.text===v.total) return label+" "+v.total+"개 모두 검출";
+      return label+" "+v.total+"개 중 "+v.text+"개 검출";
+    }).join(" · ");
+    const classLabel = (cls,good) => goodRate===defectRate ? cls :
+      ((good && weakDefects) || (!good && !weakDefects) ? "더 잘 맞힌 쪽 · " : "취약한 쪽 · ")+cls;
+    const goodBlock='<div><b>'+classLabel("양품",true)+'</b><p>양품 '+goods+'개 중 '+groups.tn.length+'개 통과 · '+groups.fp.length+'개 오경보</p></div>';
+    const badBlock='<div><b>'+classLabel("불량",false)+'</b><p>'+typeResult+'</p></div>';
+    const answer='<p><strong>'+takeaway+'</strong> '+detail+'</p><div class="ia-case-summary">'+
+      (weakDefects?goodBlock+badBlock:badBlock+goodBlock)+'</div>';
 
     const reasonRows=Array.from(reasons, ([reason,v])=>[escape(reason),v.total+"개",v.total?v.text+"개":"—",v.total?v.image+"개":"—"]);
     const reasonTable=slide("types","불량 유형별 비교","어떤 종류의 불량을 잡았나?",
@@ -94,7 +118,7 @@
     ]);
     const measurements=slide("measurements","그룹별 센서값","맞힌 제품과 틀린 제품은 센서값이 얼마나 달랐나?",
       grid(["텍스트 판정 결과","제품 수","충진 시간 중앙값","최대 사출 압력 중앙값"],medianRows,"시험 그룹별 충진 시간과 최대 사출 압력의 중앙값")+
-      '<p>실험 조합을 바꿔도 같은 두 항목을 비교합니다. 중앙값은 각 그룹의 센서값을 순서대로 놓았을 때 가운데 값입니다. 빈칸은 계산에서 뺐습니다.</p>');
+      '<p>중앙값은 빈칸을 뺀 뒤 측정값을 순서대로 놓았을 때 가운데 값입니다. 첫 화면의 사례는 두 센서값이 모두 기록되고 양품·불량이 함께 나온 조합 중, 취약한 쪽의 오류가 가장 많았던 사례입니다.</p>');
 
     function examples(keys, name, label) {
       const rows = keys.map(key=>{
