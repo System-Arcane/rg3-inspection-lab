@@ -33,6 +33,31 @@
     return {groups,shared,overlap};
   }
 
+  function barrelTemperature(groups, testCount) {
+    const values = groups.flat().sort((a,b)=>a-b);
+    if (values.length < 2) return null;
+    const mid = Math.floor(values.length/2);
+    const median = values.length%2 ? values[mid] : (values[mid-1]+values[mid])/2;
+    const cutoff = Number(median.toFixed(4))+' °C';
+    const bins = [cutoff+' 이하',cutoff+' 초과'].map(label=>({label,good:0,bad:0}));
+    groups.forEach((group,truth)=>{
+      for (const value of group) bins[Number(value>median)][truth?'bad':'good']++;
+    });
+    if (bins.some(bin=>bin.good+bin.bad===0)) return null;
+    const [low,high]=bins;
+    const rate = bin => (100*bin.bad/(bin.good+bin.bad)).toFixed(1)+'%';
+    const trend = high.bad*low.good < low.bad*high.good
+      ? '이번 시험에서는 높은 온도 구간의 불량률이 낮았습니다.'
+      : '이번 시험에서는 온도가 높은 쪽에서 불량률이 줄지 않았습니다.';
+    const summary = trend+' 불량은 '+bins.map(bin=>bin.label+' '+(bin.good+bin.bad)+'개 중 '+bin.bad+'개('+rate(bin)+')').join(', ')+'였습니다.';
+    const rows = bins.map(bin=>[bin.label,bin.good+'개',bin.bad+'개',rate(bin)]);
+    const evidence=slide('온도가 높을수록 양품이 많았나?',
+      '<p>시험 제품 '+testCount+'개 중 해당 배럴 온도를 측정한 '+values.length+'개를 중앙값 '+cutoff+'로 나눴습니다. 온도 기록이 없는 '+(testCount-values.length)+'개는 제외했습니다.</p>'+
+      table('배럴 온도 구간별 실제 외관검사 결과',['온도 구간','실제 양품','실제 불량','불량률'],rows)+
+      '<p>불량률은 각 구간에서 외관검사로 확인한 불량의 비율입니다. 온도를 올리면 불량이 줄어드는지는 다른 공정 조건을 맞춰 따로 시험해야 합니다.</p>');
+    return {summary,evidence};
+  }
+
   function processMeaning(key) {
     if (key.startsWith("Barrel_Temperature_")) return "배럴은 수지를 녹이는 곳입니다. 이 구간의 온도는 수지가 금형 안으로 얼마나 잘 흐를지 가늠하는 단서입니다.";
     if (key.startsWith("Mold_Temperature_")) return "금형은 닿아 있는 수지의 열을 빼앗습니다. 금형 온도는 제품 표면이 굳는 조건을 보여 줍니다.";
@@ -67,6 +92,7 @@
   function factors({model,sensorRun,imageRun,displayId,overview}) {
     const first = model.importance[0], name=escape(first.label), unit=escape(first.unit);
     const {groups,shared,overlap} = measurements(sensorRun,first);
+    const temperature = first.key.startsWith('Barrel_Temperature_') ? barrelTemperature(groups,sensorRun.ids.length) : null;
     const example = shared[0];
     const modelName = {dt:"결정나무", rf:"랜덤포레스트", mlp:"MLP"}[sensorRun.model];
     const pair = matchingPair(sensorRun);
@@ -80,7 +106,7 @@
       ? ' 시험에서 같은 '+example[0]+' '+unit+'에 양품 '+example[1][0].length+'개와 불량 '+example[1][1].length+'개가 있어, 이 값 하나로는 두 집단을 구분하기 어렵습니다.'
       : ' 검증에서 이 측정값을 섞었을 때 양품과 불량을 구분하는 능력이 가장 크게 떨어졌습니다.';
     const answer='<dl class="ia-points"><div><dt>주요 변수</dt><dd><strong>'+name+' · 텍스트 '+modelName+'</strong>'+
-      '<span class="ia-why">'+processMeaning(first.key)+featureExample+'</span></dd></div>'+
+      '<span class="ia-why">'+(temperature ? temperature.summary : processMeaning(first.key)+featureExample)+'</span></dd></div>'+
       '<div><dt>오차 원인'+(zeroCutoff?'':' 후보')+'</dt><dd><strong>'+cause+'</strong><span class="ia-why">'+errorReason+'</span></dd></div></dl>';
     const extent = values=>values.length ? Math.min(...values)+'–'+Math.max(...values)+' '+unit : '기록 없음';
     const rangeRows = groups.map((values,i)=>[i?"실제 불량":"실제 양품",values.length+'개',extent(values)]);
@@ -119,7 +145,7 @@
     const image = slide("이미지 모델이 반응한 위치",'<p>시험 사진을 12칸으로 나눠 한 칸씩 가렸습니다. <strong>'+where+
       '</strong>을 가렸을 때 분류기의 출력 변화가 평균 '+peak.toFixed(3)+'으로 가장 컸습니다.</p>'+
       '<div class="ia-tiles" aria-label="사진 구역별 분류기 출력의 평균 절대 변화">'+tiles+'</div><p>색이 밝을수록 가렸을 때 모델의 반응이 크게 달라진 구역입니다. 실제 결함 위치는 따로 표시해 대조해야 합니다.</p>');
-    return {answer,evidence:importance+ranges+pairEvidence+thresholdEvidence+image};
+    return {answer,evidence:(temperature?.evidence || '')+importance+ranges+pairEvidence+thresholdEvidence+image};
   }
 
   function conditionEvidence({model,sensorRun,outsideIds}) {

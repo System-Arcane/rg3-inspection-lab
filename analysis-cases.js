@@ -186,16 +186,18 @@
       mlp:families.get("이미지 MLP").find(p=>p.run.split===split)
     }));
     const spatial = window.RG3_VISION.spatialControl.splits;
-    const betterWithShape = splits.filter(split => spatial[split].originalAuc > spatial[split].permutedAuc).length;
     function reason(family,high) {
       const first=family.profiles[0];
       if (high && family.name==="이미지 CNN") {
-        const improved = imagePairs.filter(({cnn,mlp})=>cnn.f1>mlp.f1 && cnn.fp<mlp.fp &&
-          cnn.tp*mlp.fp>mlp.tp*cnn.fp);
-        if (improved.length) {
-          const {split,cnn,mlp}=improved.reduce((a,b)=>b.cnn.f1-b.mlp.f1>a.cnn.f1-a.mlp.f1?b:a);
-          return "CNN은 이웃한 픽셀을 함께 보고, 같은 모양을 사진의 다른 위치에서도 찾습니다. 픽셀 배치를 섞어 다시 학습하자 "+splits.length+"개 분할 중 "+betterWithShape+"곳에서 양불 구분 성능이 떨어졌습니다. "+splitNames[split]+"추출에서 양품을 불량으로 잘못 본 경우는 MLP "+mlp.fp+"개, CNN "+cnn.fp+"개로, 이 차이가 CNN의 F1을 높였습니다.";
-        }
+        const {cnn,mlp}=imagePairs.find(pair=>pair.split==="random");
+        const detectedIds=m=>m.run.ids.filter((id,i)=>m.run.truth[i] && m.run.pred[i]);
+        const cnnIds=detectedIds(cnn), mlpIds=detectedIds(mlp);
+        const sameProduct=cnnIds.length===1 && mlpIds.length===1 && cnnIds[0]===mlpIds[0];
+        const hits=sameProduct ? "두 모델 모두 같은 불량 1개를 찾았습니다." :
+          "불량 "+(cnn.tp+cnn.fn)+"개 중 CNN은 "+cnn.tp+"개, 이미지 MLP는 "+mlp.tp+"개를 찾았습니다.";
+        const fewerMistakes=sameProduct && cnn.fp<mlp.fp ? " 양품을 덜 틀린 CNN의 F1이 더 높았습니다." : "";
+        return "CNN은 몰딩 끝이 덜 채워진 모양을 사진의 여러 위치에서 찾을 수 있습니다. "+
+          "단순임의추출에서 "+hits+" 양품 오답은 CNN "+cnn.fp+"개, 이미지 MLP "+mlp.fp+"개였습니다."+fewerMistakes;
       }
       if (first.run.imputer && first.entry.trainingFit) {
         const train=mean(family.profiles.map(p=>p.entry.trainingFit.rocAuc));
@@ -210,8 +212,18 @@
       return '<div><dt>'+label+'</dt><dd><strong>'+family.name+'</strong> <small>평균 F1 '+family.meanF1.toFixed(3)+
         '</small><span class="ia-why">'+reason(family,high)+'</span></dd></div>';
     }
+    const completeDetection=Array.from(families.values()).flat().filter(p=>p.run.imputer && p.tp>0 && p.fn===0);
+    const leastFalseAlarms=completeDetection.sort((a,b)=>a.fp/(a.fp+a.tn)-b.fp/(b.fp+b.tn))[0];
+    let useText="모든 시험 불량을 미리 찾아낸 텍스트 모델 조합은 없었습니다.";
+    if (leastFalseAlarms) {
+      const {fp,tn}=leastFalseAlarms;
+      useText="불량을 모두 미리 잡은 조합 중 양품 오답률이 가장 낮았던 경우에도 양품 "+
+        (fp+tn)+"개 중 "+fp+"개에 경보를 냈습니다.";
+    }
+    const useCase='<p class="ia-screening"><strong>텍스트 모델만 써도 될까?</strong> '+useText+
+      ' 현재 결과로는 외관검사를 유지하고, 먼저 검사할 제품을 고르는 용도로 검토할 수 있습니다.</p>';
     const answer='<dl class="ia-points">'+point('전체 평균 F1이 가장 높은 모델',ranked[0],true)+
-      point('전체 평균 F1이 가장 낮은 모델',ranked[ranked.length-1],false)+'</dl>';
+      point('전체 평균 F1이 가장 낮은 모델',ranked[ranked.length-1],false)+'</dl>'+useCase;
     const headers=['모델',...Object.values(splitNames),'평균'];
     const f1=slide('overall-f1','전체 모델 F1 비교','세 추출 방식에서 실제 불량을 얼마나 잘 구분했나?',
       grid(headers,ranked.map(f=>[f.name,...[...f.f1,f.meanF1].map(n=>n.toFixed(3))]),'세 추출 방식별 시험 F1과 평균')+
@@ -300,12 +312,12 @@
       ["두 모델 모두 놓침", groups.fn.filter(row=>!row.imageFail)]
     ];
     const pairedRows=matches.map(([label,products])=>[
-      label,products.length+"개",products.length ? products.map(({id})=>
-        '<span title="'+escape(id)+'">'+escape(displayId(id))+'</span>').join(", ") : "—"
+      label,products.length+"개",products.length ? products.map(({id,reason})=>
+        '<span title="'+escape(id)+'">'+escape(displayId(id))+' · '+escape(reason)+'</span>').join(", ") : "—"
     ]);
     const pairedEvidence=slide("paired","같은 불량 제품 대조","두 모델이 같은 불량 제품을 맞혔나?",
       '<p>외관검사에서 불량으로 확인된 '+defects+'개의 제품 ID를 기준으로, 선택한 두 모델의 판정을 대조했습니다.</p>'+
-      grid(["판정 결과","제품 수","시험 제품 번호"],pairedRows,"실제 불량 제품에서 두 모델의 판정 대조"));
+      grid(["판정 결과","제품 수","제품 번호 · 불량 유형"],pairedRows,"실제 불량 제품에서 두 모델의 판정 대조"));
 
     const reasonRows=Array.from(reasons, ([reason,v])=>[escape(reason),v.total+"개",v.total?v.text+"개":"—",v.total?v.image+"개":"—"]);
     const reasonTable=slide("types","불량 유형별 비교","어떤 종류의 불량을 잡았나?",
@@ -334,7 +346,7 @@
         '<p>각 그룹에서 제품 ID순으로 첫 번째 시험 제품을 뽑았습니다. 센서값은 결측치를 채우기 전 기록입니다.</p>');
     }
     const current=slide("selected-models","선택 조건의 모델별 성능","선택한 추출·결측치 조건에서는 어떤 모델이 앞섰나?",ranked.answer);
-    return current+ranked.evidence+pairedEvidence+reasonTable+measurements+examples(["tn","tp"],"right","맞힌 제품 예시")+examples(["fn","fp"],"wrong","틀린 제품 예시");
+    return pairedEvidence+current+ranked.evidence+reasonTable+measurements+examples(["tn","tp"],"right","맞힌 제품 예시")+examples(["fn","fp"],"wrong","틀린 제품 예시");
   }
   window.RG3Cases = {overview,conditionEvidence};
 })();

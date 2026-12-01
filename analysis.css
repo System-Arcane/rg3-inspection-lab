@@ -28,6 +28,8 @@
 .ia-points dd {padding-top:3px}
 .ia-points dd strong {color:#f1f6fc;line-height:1.35;font-size:1.08em;font-weight:670}
 .ia-points dd small {color:#bac9d9;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ia-answer .ia-screening {margin-top:9px;padding-top:7px;border-top:1px solid var(--ia-rule);font-size:.94em}
+.ia-screening strong {color:var(--ia-cyan)}
 .ia-why {display:block;margin-top:4px;color:#c5d6e6;line-height:1.45}
 #analysis-back {margin:0 0 7px;color:#b8edf4}
 #analysis-page:has(#case-evidence[open]) #model-analysis,
