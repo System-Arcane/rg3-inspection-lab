@@ -416,13 +416,15 @@
     if (!$("performance-page").hidden) renderModels();
     if (!$("predict-page").hidden) renderInput();
     if (view === "analysis") {
-      window.RG3Analysis.render({sensorRun: sr(), imageRun: vr(), displayId, evidence: analysisEvidence, factorKind:state.factorKind, models:{text:textModels, image:imageModels}});
+      window.RG3Analysis.render({sensorRun: sr(), imageRun: vr(), evidence: analysisEvidence, factorKind:state.factorKind, models:{text:textModels, image:imageModels, imputers, splits}});
       if ($("case-evidence").open) renderProducts();
     }
     const controls = $("conditions");
-    if (paired) {
-      const slot = $(analysisEvidence === "products" ? "product-conditions-slot" : "analysis-conditions-slot");
-      if (controls.parentElement !== slot) slot.append(controls);
+    const productConditions=paired && analysisEvidence==="products";
+    controls.hidden=paired && !productConditions;
+    if (productConditions) {
+      const slot=$("product-conditions-slot");
+      if (controls.parentElement!==slot) slot.append(controls);
     } else if (controls.parentElement !== $("workspace")) {
       document.querySelector("#workspace > .view-heading").after(controls);
     }
@@ -477,6 +479,12 @@
     $("open-score-matrix").addEventListener("click", () => $("score-matrix-dialog").showModal());
     $("analysis-back").addEventListener("click", returnToAnalysis);
     $("analysis-page").addEventListener("click", event => {
+      const condition=event.target.closest("button[data-factor-control]");
+      if (condition) {
+        state[condition.dataset.factorControl]=condition.dataset.factorValue;
+        chooseCondition();
+        return;
+      }
       const factor = event.target.closest("button[data-factor-model]");
       if (factor) {
         state.factorKind=factor.dataset.factorKind;

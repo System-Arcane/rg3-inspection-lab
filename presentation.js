@@ -113,7 +113,7 @@
   node("#performance-page .score-section").addEventListener("click",()=>{index=1;},true);
   const keepFactorCard=event=>{
     const card=event.target.closest(".ia-factors");
-    if (card && !card.querySelector("details[open]")) index=2;
+    if (card) index=2;
   };
   node("#analysis-page").addEventListener("click",keepFactorCard,true);
   node("#analysis-page").addEventListener("change",keepFactorCard,true);
