@@ -109,24 +109,6 @@
     sphere.append(name,fraction,el("small","","불량 정답 / 실제 불량"));
     wrap.append(orb(),sphere); return wrap;
   }
-  function scoreTerrain(scores,labels) {
-    // Every profile vertex represents one test product, kept in the run's evaluation order.
-    const x=(i)=>12+i*976/Math.max(1,scores.length-1);
-    const track=scores.map((s,i)=>[num(x(i)),num(34-s*24)]);
-    const path=track.map(([a,b],i)=>(i?"L":"M")+a+" "+b).join("");
-    const svg=svgEl("svg",{viewBox:"0 0 1000 52",preserveAspectRatio:"none","aria-hidden":true});
-    // Perspective echoes are offset copies of the identical observed score profile.
-    let mesh="";
-    for(let row=7;row>=0;row--){
-      const points=track.map(([a,b])=>[num(500+(a-500)*(1-row*.007)),num(9+row*2.6+(b-9)*(1-row*.055))]);
-      const d=points.map(([a,b],i)=>(i?"L":"M")+a+" "+b).join("");
-      mesh+=`<path d="${d}" fill="none" stroke="url(#fl-spectrum)" opacity="${row?num(.10+(7-row)*.027):.65}" stroke-width="${row?.65:1.12}"/>`;
-      if (row===6) mesh+=points.map(([a,b],i)=>i%3?"":`<path d="M${a} ${b}L${track[i][0]} ${track[i][1]}" stroke="url(#fl-spectrum)" stroke-width=".6" opacity=".26"/>`).join("");
-    }
-    const hits=track.flatMap(([a,b],i)=>labels[i]?`<circle cx="${a}" cy="${b}" r="2.3" fill="#ffb48d"/>`:[]).join("");
-    svg.innerHTML=`<defs><linearGradient id="fl-spectrum" x1="0" x2="1" y1="0" y2="0"><stop stop-color="#ae7dff"/><stop offset=".52" stop-color="#597df1"/><stop offset="1" stop-color="#51e4e8"/></linearGradient></defs><path d="${path} L988 52H12Z" fill="url(#fl-spectrum)" opacity=".06"/>${mesh}${hits}`;
-    return svg;
-  }
   function draw(ctx) {
     const root=document.getElementById("model-flow");
     if(!root || !ctx.run) return;
@@ -168,15 +150,7 @@
     const subtitles=el("div","fl-sides");
     const inTitle=view==="image"?"입력 · RGB "+(window.RG3_VISION?.protocol.width||160)+" × "+(window.RG3_VISION?.protocol.height||128):"입력 · 공정 측정값 "+ctx.features.length+"개";
     subtitles.append(el("span","",inTitle),el("span","","출력 · 검사 결과 대조"));
-    const base=el("div","fl-base");base.append(scoreTerrain(run.scores,run.truth));
-    const legends=el("div","fl-legends");
-    legends.append(el("span","","시험 제품별 불량 점수"),el("span","fl-actual","실제 불량"),el("span","fl-axis","시험 제품 순서 →"));
-    base.append(legends);
     panel.append(cap,subtitles,graph);
-    if (matched > 0 && counts.tp+counts.fp===matched) {
-      panel.append(el("p","fl-verdict-note","시험 제품 "+matched+"개를 모두 불량으로 예측했습니다. 실제 양품 "+counts.fp+"개도 전부 불량으로 판정됐습니다."));
-    }
-    panel.append(base);
     root.replaceChildren(panel);
   }
   window.RG3Flow={render:draw,outcomeLabels};

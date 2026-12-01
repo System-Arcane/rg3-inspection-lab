@@ -22,7 +22,7 @@
 .rg3-fit .performance-detail {gap:clamp(10px,1.7vw,24px)}
 .rg3-fit .metric-detail-panel {gap:7px}
 .rg3-fit #metric-tabs button,.rg3-fit #score-view-tabs button {padding-block:4px}
-.rg3-fit #metric-graph-title,.rg3-fit #confusion-title {margin-bottom:4px}
+.rg3-fit #confusion-title {margin-bottom:4px}
 .rg3-fit #confusion-table td[data-outcome] {padding-block:3px}
 .rg3-fit #metric-formula {margin-top:4px;padding-top:4px}
 .rg3-fit .score-table {border-spacing:3px 2px}.rg3-fit .score-table thead th {height:17px}
@@ -33,8 +33,6 @@
 .rg3-fit .fl-sides span::after {margin-top:2px}
 .rg3-fit .fl-graph {height:clamp(143px,23vh,265px)}
 .rg3-fit .fl-core {--orb:clamp(115px,19.5vh,190px)}
-.rg3-fit .fl-base svg {height:clamp(18px,2.5vh,35px)}
-.rg3-fit .fl-legends{padding-top:3px}.rg3-fit .fl-verdict-note{margin:3px 0;font-size:12px}
 .rg3-fit #model-flow .fl-output{min-height:29px;padding-block:2px}
 .rg3-fit .fl-symbol{height:clamp(23px,4.1vh,38px);width:clamp(23px,4.1vh,38px)}
 .rg3-fit .prediction-layout{grid-template-columns:minmax(0,1fr) minmax(192px,22%);gap:9px}
@@ -50,12 +48,8 @@
 .rg3-fit .slider-row label,.rg3-fit .slider-row output{font-size:12px}.rg3-fit .slider-row small{font-size:10px}
 .rg3-fit .ia-findings{gap:7px}.rg3-fit .ia-finding{padding:clamp(8px,1.35vh,18px) clamp(12px,1.8vw,32px)}
 .rg3-fit .ia-finding details{margin-top:5px}.rg3-fit .ia-evidence{margin-top:7px;padding-top:7px}
-.rg3-fit .ia-findings:has(details[open]) .ia-finding:not(:has(details[open])){display:none}
-.rg3-fit #analysis-page:has(#case-evidence[open]) #model-analysis,
-.rg3-fit #analysis-page:has(.ia-finding details[open]) #case-evidence:not([open]) {display:none}
 .rg3-fit #case-evidence[open]{display:grid;grid-template-columns:1fr 1.05fr;gap:6px 12px}
-.rg3-fit #case-evidence[open]>summary{grid-column:1/-1;cursor:pointer}
-.rg3-fit #case-evidence[open] .match-board{grid-column:1;grid-row:2/4;margin:0}
+.rg3-fit #case-evidence[open] .match-board{grid-column:1;grid-row:1/3;margin:0}
 .rg3-fit #case-evidence[open] .filter-group{grid-column:2;margin:0;align-self:end}
 .rg3-fit #case-evidence[open] .product-browser{grid-column:2}
 .rg3-fit .case-photo,.rg3-fit .case-photo img{min-height:clamp(90px,15vh,160px);max-height:clamp(110px,22vh,225px)}
@@ -129,14 +123,13 @@
  .rg3-fit #conditions{grid-row:2;display:flex;flex-wrap:wrap;gap:3px;margin:0}
  .rg3-fit #conditions>label{flex-basis:100%;justify-content:space-between;padding-inline:5px}
  .rg3-fit #conditions>button{margin:0;font-size:11px}.rg3-fit #conditions select{font-size:12px}
- .rg3-fit #ap-selection-note{font-size:10px}
  .rg3-fit #fit-pager{grid-row:3;gap:3px;flex-wrap:wrap;margin-top:1px}
  .rg3-fit #fit-pager button{min-width:24px}.rg3-fit #fit-pager span{min-width:0;flex:1;font-size:11px}
  .rg3-fit #workspace>.page-pane{grid-column:2;grid-row:1/4}
  .rg3-fit #case-evidence{margin-top:4px}.rg3-fit #case-evidence>summary{padding-block:4px}
  .rg3-fit .score-section .section-head>div:first-child{display:block}
  .rg3-fit .score-table th {font-size:11px}.rg3-fit .score-table thead th:first-child{width:25%}.rg3-fit .score-table thead th:nth-child(3){width:31%}.rg3-fit .score-cell {font-size:11px;padding-inline:2px}
- .rg3-fit .metric-bar-row {font-size:12px;gap:5px}
+ .rg3-fit .curve-area {height:clamp(42px,11vh,72px)}
  .rg3-fit #metric-tabs button {padding-inline:6px}
  .rg3-fit .metric-detail-panel {padding-left:9px}
 }

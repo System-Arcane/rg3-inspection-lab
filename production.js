@@ -2,8 +2,8 @@
 (() => {
   "use strict";
 
-  const phases = ["금형 닫힘", "충전", "냉각", "취출"];
-  const duration = [500, 650, 650, 550];
+  const phases = ["금형 닫힘", "충전", "냉각", "취출", "외관검사"];
+  const duration = [500, 650, 650, 550, 850];
   const speedOptions = [1, 2, 5, 10];
   const lanes = ["양품", "불량"];
   const featureKeys = ["Barrel_Temperature_1", "Max_Injection_Pressure", "Max_Injection_Speed", "Cycle_Time"];
@@ -131,10 +131,12 @@
     mount.innerHTML = '<div class="ln-grid"><div class="ln-stage" data-phase="idle"><div class="ln-stage-head"><div><span class="ln-caption">사출성형 · RG3 RH</span><h2>사출 라인</h2></div><div class="ln-indicators"><div class="ln-status" role="status"><i></i><span data-ln-status>대기</span></div><small class="ln-rate-note" data-ln-rate role="status" hidden></small></div></div>' +
       machine + '<div class="ln-stages" aria-label="사출 공정 단계">' + phases.map((name, i) => '<span data-ln-step="'+i+'"><i></i>'+name+'</span>').join("")+'</div>' +
       '<div class="ln-controls"><button type="button" class="ln-primary" data-ln-control><span aria-hidden="true">▶</span> 가동 시작</button><button type="button" data-ln-act disabled>조치 취하기</button><label class="ln-speed">배속 <select data-ln-speed>'+speedOptions.map(rate => '<option value="'+rate+'">'+rate+'×</option>').join('')+'</select></label><button type="button" data-ln-reset disabled>초기화</button></div></div>' +
-      '<aside class="ln-output" data-outcome="none"><div class="ln-panel-head"><h3>텍스트 모델 예측</h3><span data-ln-seq>대기</span></div><div class="ln-result" data-ln-result>—</div><p data-ln-current>첫 제품 대기 중</p><div class="ln-score-history"><div><span>최근 불량 점수</span><small><i></i>판정 기준</small></div><svg data-ln-chart viewBox="0 0 228 59" role="img" aria-label="최대 여섯 제품의 실제 모델 출력 점수"></svg></div><div class="ln-counter"><div><small>생산 수</small><b data-ln-total>0</b></div><div><small>불량 예측</small><b data-ln-alerts>0</b></div></div><div class="ln-model-info"><span data-ln-model></span><small data-ln-settings></small></div></aside></div>' +
+      '<aside class="ln-output" data-outcome="none"><div class="ln-panel-head"><h3>텍스트 모델 예측</h3><span data-ln-seq>대기</span></div><div class="ln-result" data-ln-result>—</div><p data-ln-current>첫 제품 대기 중</p>' +
+      '<div class="ln-inspection" role="status"><small>가상 외관검사 <span data-ln-product></span></small><strong data-ln-inspection>검사 대기</strong><span data-ln-agreement></span></div>' +
+      '<div class="ln-score-history"><div><span>최근 불량 점수</span><small><i></i>판정 기준</small></div><svg data-ln-chart viewBox="0 0 228 59" role="img" aria-label="최대 여섯 제품의 실제 모델 출력 점수"></svg></div><div class="ln-counter"><div><small>생산 수</small><b data-ln-total>0</b></div><div><small>불량 예측</small><b data-ln-alerts>0</b></div></div><div class="ln-model-info"><span data-ln-model></span><small data-ln-imputer></small><small data-ln-split></small></div></aside></div>' +
       '<section class="ln-reads"><h3>제품별 측정값</h3><div class="ln-channels">'+featureLabels.map((name,i)=>'<div><small>'+name+'</small><b data-ln-value="'+i+'">—</b><span data-ln-unit="'+i+'"></span><svg class="ln-trace" viewBox="0 0 126 23" aria-hidden="true"><path d="M1 20h124" class="ln-baseline"/><path data-ln-trace="'+i+'"/></svg></div>').join("")+'</div></section>' +
       '<div class="ln-history-head"><h3>최근 생산 기록</h3><span>최근 6개</span></div><div class="ln-history" data-ln-history></div>' +
-      '<p class="ln-disclosure">시험 제품을 재생하는 시연입니다. 이상 구간에는 불량 예측 사례를, 조치 후에는 양품 예측 사례를 우선 표시합니다.</p><p class="ln-limit" data-ln-limit hidden></p>';
+      '<p class="ln-disclosure">시연은 이상 구간에서 불량 예측 사례를, 조치 후에는 양품 예측 사례를 우선 재생합니다. 가상 외관검사 결과는 같은 시험 제품의 검사 기록입니다.</p><p class="ln-limit" data-ln-limit hidden></p>';
     get("[data-ln-control]").addEventListener("click", () => playing ? pause() : play());
     get("[data-ln-act]").addEventListener("click", intervene);
     get("[data-ln-reset]").addEventListener("click", reset);
@@ -176,9 +178,14 @@
     if (changed) {
       pools = [[], []];
       ctx.run.ids.forEach((id,i) => pools[Number(ctx.run.pred[i])].push({id, truth:Number(ctx.run.truth[i])}));
+      // Show an actual defect and a false alarm early if the selected model produced both.
+      const alarms = pools[1];
+      const examples = [alarms.find(p=>p.truth), alarms.find(p=>!p.truth)].filter(Boolean);
+      pools[1] = examples.concat(alarms.filter(p=>!examples.includes(p)));
       indices = featureKeys.map(key => window.RG3_SENSOR.features.findIndex(f => f.key === key));
       put("[data-ln-model]", modelNames[ctx.run.model] || ctx.run.model);
-      put("[data-ln-settings]", (impNames[ctx.run.imputer] || ctx.run.imputer)+" 대치 · "+(splitNames[ctx.split] || ctx.split)+"추출");
+      put("[data-ln-imputer]", "결측치 처리 : "+(impNames[ctx.run.imputer] || ctx.run.imputer));
+      put("[data-ln-split]", "추출 방식 : "+(splitNames[ctx.split] || ctx.split)+"추출");
       indices.forEach((idx,i) => put('[data-ln-unit="'+i+'"]', window.RG3_SENSOR.features[idx]?.unit || ""));
       const absent = pools.findIndex(pool => pool.length === 0);
       get("[data-ln-limit]").hidden = absent < 0;
@@ -195,7 +202,7 @@
     const rate = effectiveRate();
     stage.dataset.rate = String(rate);
     const note = get("[data-ln-rate]");
-    const message = reviewingFail ? "불량 확인 · "+rate+"×" : "";
+    const message = reviewingFail ? "불량 예측 · "+rate+"×" : "";
     if (note.textContent !== message) note.textContent = message;
     note.hidden = !reviewingFail;
     // Keep the machinery and the clock at the same rate, even halfway through a stage.
@@ -223,10 +230,18 @@
     if (!ctx) return;
     put("[data-ln-total]", String(total));
     put("[data-ln-alerts]", String(alerts));
-    put("[data-ln-seq]", total ? "#"+String(total).padStart(3,"0") : "대기");
+    const seq = get("[data-ln-seq]");
+    seq.textContent = record ? "#"+String(record.n).padStart(3,"0") : "대기";
+    seq.title = record ? "제품 ID "+record.id : "";
     get(".ln-output").dataset.outcome = record ? (record.fail ? "fail" : "pass") : "none";
     put("[data-ln-result]", record ? (record.fail ? "FAIL" : "PASS") : "—");
     put("[data-ln-current]", record ? "불량 점수 "+formatScore(record.score)+" · 기준 "+formatScore(ctx.run.threshold) : "첫 제품 대기 중");
+    const inspected = record?.inspected;
+    const reason = inspected && record.truth ? window.RG3_VISION.products[record.id].reason : "";
+    get(".ln-inspection").dataset.match = inspected ? String(record.truth === Number(record.fail)) : "pending";
+    put("[data-ln-product]", record ? ctx.displayId(record.id) : "");
+    put("[data-ln-inspection]", inspected ? lanes[record.truth]+(reason ? " · "+reason : "") : record ? "검사 중" : "검사 대기");
+    put("[data-ln-agreement]", inspected ? agreement(record) : "");
     drawScoreHistory();
     indices.forEach((idx, i) => {
       const v = record?.raw[idx];
@@ -245,16 +260,17 @@
       get('[data-ln-trace="'+i+'"]').setAttribute("d",points.join(" "));
     });
     const items = get("[data-ln-history]");
-    if (!history.length) { items.textContent = "가동하면 제품별 예측과 실제 양불이 표시됩니다."; items.classList.add("ln-empty"); return; }
+    if (!history.length) { items.textContent = "가동하면 제품별 예측과 가상 외관검사 결과가 표시됩니다."; items.classList.add("ln-empty"); return; }
     items.classList.remove("ln-empty");
     items.replaceChildren(...history.map(r => {
       const item = document.createElement("div");
       item.className = "ln-record " + (r.fail ? "ln-fail" : "ln-pass");
+      item.dataset.match = r.inspected ? String(r.truth === Number(r.fail)) : "pending";
       item.title = "제품 ID "+r.id;
       const seq = document.createElement("small"), verdict = document.createElement("b"), truth = document.createElement("span");
       seq.textContent = "#"+String(r.n).padStart(3,"0");
-      verdict.textContent = r.fail ? "FAIL" : "PASS";
-      truth.textContent = "실제 "+lanes[r.truth];
+      verdict.textContent = r.inspected ? agreement(r) : "검사 중";
+      truth.textContent = "예측 "+lanes[Number(r.fail)]+(r.inspected ? " → 검사 "+lanes[r.truth] : "");
       item.append(seq,verdict,truth); return item;
     }));
   }
@@ -285,6 +301,10 @@
     return x>0 && x<.001 ? x.toExponential(1) : x.toFixed(3);
   }
 
+  function agreement(product) {
+    return lanes[product.truth]+(product.truth===Number(product.fail) ? " 정답" : " 오답");
+  }
+
   function chooseProduct() {
     const target = fault && issueCount % 4 !== 3 ? 1 : 0;
     const group = pools[target].length ? target : 1-target;
@@ -294,7 +314,7 @@
     const result = window.RG3Predict(ctx.pipeline, raw);
     total++;
     alerts += Number(result.fail);
-    record = { id:sample.id, truth:sample.truth, raw, score:result.score, fail:result.fail, n:total };
+    record = { id:sample.id, truth:sample.truth, raw, score:result.score, fail:result.fail, n:total, inspected:false };
     reviewingFail = Boolean(result.fail);
     history.unshift(record);
     if (history.length > 6) history.pop();
@@ -329,7 +349,14 @@
     timer = setTimeout(() => {
       timer = null;
       if (!playing || !active || document.hidden) { pause(); return; }
-      if (phase===phases.length-1) { chooseProduct(); nextCycle(); paint(); } else { phase++; showStage(); }
+      if (phase===phases.length-1) {
+        record.inspected = true;
+        nextCycle();
+        paint();
+      } else {
+        phase++;
+        if (phase===phases.length-1) { chooseProduct(); paint(); } else showStage();
+      }
       schedule(duration[phase]);
     },delay);
   }

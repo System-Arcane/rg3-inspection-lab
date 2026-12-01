@@ -26,9 +26,11 @@
 .ia-points dd strong {color:#f1f6fc;line-height:1.35;font-size:1.08em;font-weight:670}
 .ia-points dd small {color:#bac9d9;white-space:nowrap;font-variant-numeric:tabular-nums}
 .ia-why {display:block;margin-top:4px;color:#c5d6e6;line-height:1.45}
-.ia-basis {color:#b6cada;font-size:.83em;line-height:1.4}
-.ia-points + .ia-basis {margin-top:7px}
-.ia-basis + .ia-points {margin-top:7px}
+#analysis-back {margin:0 0 7px;color:#b8edf4}
+#analysis-page:has(#case-evidence[open]) #model-analysis,
+#analysis-page:has(.ia-finding details[open]) #case-evidence,
+.ia-findings:has(details[open]) .ia-finding:not(:has(details[open])) {display:none}
+#analysis-page details[open] > summary {display:none}
 .ia-finding details {margin-top:9px}
 .ia-finding summary {width:fit-content;color:#b9cddd;font-size:13px;font-weight:600;line-height:1.6;cursor:pointer}
 .ia-finding summary::marker {color:var(--ia-accent)}

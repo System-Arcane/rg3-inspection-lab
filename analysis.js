@@ -36,7 +36,7 @@
       '<details data-evidence="'+key+'"><summary>'+detailLabel+'</summary><div class="ia-evidence">'+content.evidence+'</div></details></section>';
   }
 
-  function render({sensorRun, imageRun, displayId}) {
+  function render({sensorRun, imageRun, displayId, evidence}) {
     const root = document.getElementById("model-analysis");
     const analysis = window.RG3_ANALYSIS;
     const model = analysis.runs[[sensorRun.imputer,sensorRun.split,sensorRun.model].join("|")];
@@ -44,10 +44,9 @@
     const args = {sensorRun, imageRun, model, image, displayId, overview:analysis.overview, outsideIds:analysis.outsideTrainingRange[sensorRun.split]};
     const content = [window.RG3Cases.build(args), window.RG3Explain.factors(args), window.RG3Explain.limits(args)];
     content[2].evidence += compareSplits(sensorRun,imageRun);
-    const open = new Set(Array.from(root.querySelectorAll("details[open]"), el => el.dataset.evidence));
     root.innerHTML = '<div class="ia-findings">'+sections.map((section,i) => finding(section,content[i])).join("")+'</div>';
-    root.querySelectorAll("details").forEach(el => {el.open = open.has(el.dataset.evidence);});
+    root.querySelectorAll("details").forEach(el => {el.open = el.dataset.evidence === evidence;});
   }
-  window.RG3Analysis = {render};
+  window.RG3Analysis = {render, evidenceKeys: [...sections.map(([key]) => key), "products"]};
 })();
 

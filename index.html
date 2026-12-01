@@ -5,26 +5,24 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#050811">
   <title>AI 응용제조 3팀 · 사출 외관 불량 예측</title>
-  <link rel="stylesheet" href="styles.css?v=metric-panel">
-  <link rel="stylesheet" href="flow.css?v=verdict">
+  <link rel="stylesheet" href="styles.css?v=inspection-curve">
+  <link rel="stylesheet" href="flow.css?v=inspection-curve">
   <link rel="stylesheet" href="pair-map.css?v=signal">
-  <link rel="stylesheet" href="line.css?v=review">
-  <link rel="stylesheet" href="analysis.css?v=findings">
-  <link rel="stylesheet" href="rationale.css?v=review">
-  <link rel="stylesheet" href="presentation.css?v=metric-panel">
+  <link rel="stylesheet" href="line.css?v=inspection-curve">
+  <link rel="stylesheet" href="analysis.css?v=inspection-curve">
+  <link rel="stylesheet" href="presentation.css?v=inspection-curve">
   <script defer src="data/sensor.js?v=team3"></script>
   <script defer src="data/vision.js?v=team3"></script>
   <script defer src="inference.js?v=team3"></script>
-  <script defer src="production.js?v=review"></script>
+  <script defer src="production.js?v=inspection-curve"></script>
   <script defer src="data/analysis.js?v=findings"></script>
-  <script defer src="flow.js?v=answers"></script>
+  <script defer src="flow.js?v=inspection-curve"></script>
   <script defer src="pair-map.js?v=answers"></script>
-  <script defer src="analysis-cases.js?v=model-tabs"></script>
+  <script defer src="analysis-cases.js?v=inspection-curve"></script>
   <script defer src="analysis-explain.js?v=findings"></script>
-  <script defer src="analysis.js?v=model-tabs"></script>
-  <script defer src="rationale.js?v=review"></script>
-  <script defer src="app.js?v=metric-panel"></script>
-  <script defer src="presentation.js?v=metric-panel"></script>
+  <script defer src="analysis.js?v=inspection-curve"></script>
+  <script defer src="app.js?v=inspection-curve"></script>
+  <script defer src="presentation.js?v=inspection-curve"></script>
 </head>
 <body>
 <header class="sitehead">
@@ -54,9 +52,6 @@
       <label>추출 방식<select id="split"></select></label>
       <label id="model-field">텍스트 모델<select id="sensor-model"></select></label>
       <label id="image-model-field">이미지 모델<select id="vision-model"></select></label>
-      <button type="button" id="select-best" class="quiet-button">전체 조합 · 최고 AP</button>
-      <button type="button" id="selection-why" class="quiet-button" aria-haspopup="dialog" aria-controls="method-dialog">선정 근거</button>
-      <span id="ap-selection-note" role="status" hidden></span>
     </section>
     <section id="performance-page" class="page-pane" aria-label="모델 성능 분석">
       <div id="model-flow" aria-label="입력과 모델 판정의 흐름"></div>
@@ -78,7 +73,27 @@
               <button id="display-matrix" type="button" role="tab" data-score-view="matrix" aria-controls="metric-matrix-view" aria-selected="false" tabindex="-1">혼동행렬 · 계산식</button>
             </div>
             <div id="metric-graph-view" role="tabpanel" aria-labelledby="display-graph" tabindex="0">
-              <h3 id="metric-graph-title"></h3><div id="metric-bars"></div>
+              <div class="curve-head">
+                <div id="metric-graph-title"><span id="curve-imputer"></span><span id="curve-split"></span></div>
+                <span id="curve-reading"></span>
+              </div>
+              <div class="curve-frame">
+                <strong id="curve-y-label"></strong>
+                <div class="curve-y-ticks" aria-hidden="true"><span></span><span></span><span>0</span></div>
+                <div class="curve-area">
+                  <svg id="metric-curve" viewBox="0 0 1 100" preserveAspectRatio="none" role="img" aria-labelledby="curve-y-label curve-x-label" aria-describedby="curve-reading curve-note">
+                    <path class="curve-grid" d="M0 0H1M0 50H1M0 100H1M0 0V100M.5 0V100M1 0V100"/>
+                    <rect id="curve-undefined" y="0" height="100" fill="url(#curve-hatch)"/>
+                    <defs><pattern id="curve-hatch" width=".027" height="10" patternUnits="userSpaceOnUse"><path d="M0 10L.027 0" class="curve-hatch-line"/></pattern></defs>
+                    <path id="curve-line"/>
+                    <path id="curve-cutoff"/>
+                  </svg>
+                  <i id="curve-marker" aria-hidden="true"></i>
+                </div>
+                <div class="curve-x-ticks" aria-hidden="true"><span>0</span><span>0.5</span><span>1</span></div>
+                <span id="curve-x-label">불량 판정 기준</span>
+              </div>
+              <p id="curve-note" hidden></p>
             </div>
             <div id="metric-matrix-view" role="tabpanel" aria-labelledby="display-matrix" tabindex="0" hidden>
               <h3 id="confusion-title"></h3>
@@ -120,8 +135,9 @@
       </div>
     </section>
     <section id="analysis-page" class="page-pane" aria-label="결과 해석" hidden>
+      <button type="button" id="analysis-back" class="quiet-button" hidden>← 결과 해석으로</button>
       <div id="model-analysis"></div>
-      <details id="case-evidence">
+      <details id="case-evidence" data-evidence="products">
         <summary>시험 제품별 근거 보기</summary>
         <section class="match-board">
           <div class="section-head"><div><h2>같은 불량, 두 모델의 판정</h2><p id="match-note"></p></div></div>
@@ -137,7 +153,6 @@
     <section id="line-page" class="page-pane" hidden><div id="production-line"></div></section>
   </div>
   <noscript>이 사이트를 사용하려면 JavaScript를 켜세요.</noscript>
-  <footer><span>서울과학기술대학교 · AI 응용제조 3팀</span><a id="python-download" href="rg3_experiment.py?v=metric-panel" download="rg3_experiment.py">실험 Python 다운로드 ↓</a></footer>
+  <footer><span>서울과학기술대학교 · AI 응용제조 3팀</span><a id="python-download" href="rg3_experiment.py?v=inspection-curve" download="rg3_experiment.py">실험 Python 다운로드 ↓</a></footer>
 </main>
-<dialog id="method-dialog" aria-labelledby="method-rationale-title"></dialog>
 </body></html>

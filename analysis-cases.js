@@ -65,12 +65,11 @@
         '<span class="ia-why">이유 · '+why+'</span></dd></div>';
     }
     const best=candidates[0].f1, worst=candidates[candidates.length-1].f1;
-    const answer='<dl class="ia-points">'+point("성능이 우수한 모델",best)+point("성능이 낮은 모델",worst)+'</dl>'+
-      '<p class="ia-basis">비교 기준 · 같은 시험 제품 '+sensorRun.ids.length+'개의 불량 F1. 놓친 불량과 양품 오답을 함께 반영합니다.</p>';
+    const answer='<dl class="ia-points">'+point("성능이 우수한 모델",best)+point("성능이 낮은 모델",worst)+'</dl>';
     const rows=candidates.map(m=>[m.name,m.tp+" / "+(m.tp+m.fn),m.fp+" / "+(m.fp+m.tn),m.f1.toFixed(3)]);
     const evidence=slide("models","5개 모델 비교","같은 시험 제품에서 어느 모델이 앞섰나?",
       grid(["모델","불량 정답 / 실제 불량","양품 오답 / 실제 양품","불량 F1"],rows,"같은 조건의 5개 모델 시험 결과")+
-      '<p>텍스트 모델은 같은 결측치 처리법을 사용합니다. 불량 F1은 불량 재현율과 정밀도의 조화평균입니다. 여기서는 시험 F1을 비교하며, 상단 최고 AP 버튼은 학습 데이터 내부 검증에서 모델을 고릅니다.</p>');
+      '<p>텍스트 모델은 같은 결측치 처리법을 사용합니다. 불량 F1은 불량 재현율과 정밀도의 조화평균입니다.</p>');
     return {answer,evidence};
   }
 

@@ -50,6 +50,7 @@
   };
   const countsByRun = new WeakMap();
   let rows = [], caseRows = [], numbers = new Map();
+  let analysisEvidence = "";
 
   function element(tag, className, value) {
     const el = document.createElement(tag);
@@ -112,26 +113,23 @@
   const candidatePairs = sensor.runs.flatMap(t => vision.runs
     .filter(v => v.split === t.split).map(v => ({text: t, image: v, ap: (t.ap + v.ap) / 2})));
   const topAP = runs => runs.reduce((a,b) => a.ap >= b.ap ? a : b);
-  function searchScope(view) {
-    if (view === "image") return "image";
-    return view === "analysis" ? "pair" : "text";
-  }
-  const selections = {
-    text: {n:sensor.runs.length, rule:"결측치 처리법·추출 방식·텍스트 모델을 모두 바꾸어 학습 검증 AP를 비교합니다."},
-    image: {n:vision.runs.length, rule:"추출 방식과 이미지 모델을 모두 바꾸어 학습 검증 AP를 비교합니다."},
-    pair: {n:candidatePairs.length, rule:"결측치 처리법, 추출 방식, 두 모델을 모두 비교합니다. 같은 시험 ID를 쓰는 쌍 중 두 학습 검증 AP의 산술평균이 가장 높은 조합을 고릅니다."}
-  };
-  let selectedByAP = null;
-  function selectBest(view, announce) {
-    const scope = searchScope(view);
-    const isPair = scope === "pair";
-    const best = topAP(isPair ? candidatePairs : scope === "image" ? vision.runs : sensor.runs);
-    const t = isPair ? best.text : scope === "text" ? best : null;
-    const v = isPair ? best.image : scope === "image" ? best : null;
-    state.split = (t || v).split;
-    if (t) {state.imputer = t.imputer; state.model = t.model;}
-    if (v) state.image = v.model;
-    selectedByAP = announce ? scope : null;
+  function selectInitialModels(view) {
+    let textRun, imageRun;
+    if (view === "analysis") {
+      const pair = topAP(candidatePairs);
+      textRun = pair.text;
+      imageRun = pair.image;
+    } else if (view === "image") {
+      imageRun = topAP(vision.runs);
+      textRun = topAP(sensor.runs.filter(r => r.split === imageRun.split));
+    } else {
+      textRun = topAP(sensor.runs);
+      imageRun = topAP(vision.runs.filter(r => r.split === textRun.split));
+    }
+    state.imputer = textRun.imputer;
+    state.split = textRun.split;
+    state.model = textRun.model;
+    state.image = imageRun.model;
   }
   function conditionValues() {
     $("imputer").value = state.imputer;
@@ -176,6 +174,62 @@
     });
   }
 
+  function drawThresholdCurve(run, metric, textMode) {
+    const ranked = run.scores.map((value,i) => ({value, defect: run.truth[i]})).sort((a,b) => a.value-b.value);
+    const defects = run.truth.filter(Boolean).length;
+    const countsAtCutoff = {tp: defects, fp: ranked.length-defects, tn: 0, fn: 0};
+    let highest = 0;
+    const height = () => {
+      const [num, den] = metric.calculate(countsAtCutoff, ranked.length);
+      if (!den) return null;
+      const value = num/den;
+      highest = Math.max(highest,value);
+      return 100 * (1-value);
+    };
+    let y = height();
+    let path = y === null ? "" : "M0 " + y;
+    let undefinedFrom = y === null ? 0 : 1;
+    for (let i=0; i<ranked.length;) {
+      const cutoff = ranked[i].value;
+      if (y !== null) path += "H" + cutoff;
+      if (cutoff === 1) break;
+      // A score equal to the cutoff still predicts FAIL. Move the whole tie group at once.
+      do {
+        if (ranked[i].defect) { countsAtCutoff.tp--; countsAtCutoff.fn++; }
+        else { countsAtCutoff.fp--; countsAtCutoff.tn++; }
+        i++;
+      } while (i<ranked.length && ranked[i].value===cutoff);
+      y = height();
+      if (y === null) { undefinedFrom = cutoff; break; }
+      path += "V" + y;
+    }
+    if (y !== null) path += "H1";
+    const axisTop = state.metric === "f1" ? Math.max(.1,Math.ceil(highest*10)/10) : 1;
+    $("curve-line").setAttribute("d", path);
+    $("curve-line").setAttribute("transform","translate(0 100) scale(1 "+(1/axisTop)+") translate(0 -100)");
+    $("curve-undefined").setAttribute("x", undefinedFrom);
+    $("curve-undefined").setAttribute("width", 1-undefinedFrom);
+    $("curve-note").hidden = undefinedFrom === 1;
+    $("curve-note").textContent = undefinedFrom === 1 ? "" : "사선 구간은 분모가 0이어서 " + metric.name + " 계산이 불가능합니다.";
+
+    const current = metricValue(run);
+    const x = run.threshold*100;
+    $("curve-cutoff").setAttribute("d", "M"+run.threshold+" 0V100");
+    const marker = $("curve-marker");
+    marker.hidden = current.value === "—";
+    marker.style.left = x+"%";
+    marker.style.top = 100*(1-current.ratio/axisTop)+"%";
+    $("curve-reading").textContent = "현재 기준 " + score(run.threshold,4) + " · " + metric.name + " " + current.value;
+    $("curve-reading").title = "학습 검증에서 정한 판정 기준 " + run.threshold;
+    $("curve-imputer").hidden = !textMode;
+    $("curve-imputer").textContent = textMode ? "결측치 처리 : " + imputers[run.imputer] : "";
+    $("curve-split").textContent = "추출 방식 : " + splits[run.split];
+    $("curve-y-label").textContent = metric.name;
+    const tickLabels = document.querySelectorAll(".curve-y-ticks span");
+    tickLabels[0].textContent = state.metric === "f1" ? String(axisTop) : "100%";
+    tickLabels[1].textContent = state.metric === "f1" ? String(axisTop/2) : "50%";
+  }
+
   function renderScoreDetail(textMode, run) {
     const metric = metrics[state.metric];
     const modelNames = textMode ? textModels : imageModels;
@@ -184,24 +238,7 @@
     $("metric-matrix-view").hidden = showGraph;
     $("display-graph").textContent = metric.name + " 그래프";
     if (showGraph) {
-      const limit = state.metric === "f1" ? "0–1" : "0–100%";
-      $("metric-graph-title").textContent = (textMode ? imputers[state.imputer] + " 대치 · " : "") + splits[state.split] + " · " + limit;
-      const runs = textMode ? sensor.runs.filter(r => r.imputer === state.imputer && r.split === state.split)
-        : vision.runs.filter(r => r.split === state.split);
-      $("metric-bars").replaceChildren(...runs.map(item => {
-        const {value, ratio} = metricValue(item);
-        const row = element("div", "metric-bar-row");
-        row.dataset.model = item.model;
-        row.dataset.selected = String(item === run);
-        row.style.setProperty("--progress", (100 * ratio) + "%");
-        const label = element("span", "metric-bar-label", modelNames[item.model]);
-        if (item === run) label.setAttribute("aria-current", "true");
-        const track = element("span", "metric-bar-track");
-        track.setAttribute("aria-hidden", "true");
-        track.append(element("i", "metric-bar-fill"));
-        row.append(label, track, element("b", "metric-bar-value", value));
-        return row;
-      }));
+      drawThresholdCurve(run, metric, textMode);
       return;
     }
     $("confusion-title").textContent = modelNames[run.model] + " · 시험 제품 " + run.ids.length + "개";
@@ -237,7 +274,7 @@
         if (!Object.hasOwn(outcomeLabels, key)) return;
         state.caseOutcome = {view: textMode ? "text" : "image", key};
         state.caseId = null;
-        location.hash = "analysis";
+        location.hash = "analysis/products";
       }
     });
     $("cohort").textContent = splits[state.split] + " · 시험 " + rows.length + "개 중 불량 " + (tp + fn) + "개";
@@ -257,7 +294,7 @@
         const run = sensor.runs.find(r => r.split === state.split && r.model === model && r.imputer === im);
         const {value, ratio} = metricValue(run);
         const cell = button(label + " · " + name + " · " + metrics[state.metric].name + " " + value, value, () => {
-          selectedByAP = null; state.imputer = im; state.model = model; chooseCondition();
+          state.imputer = im; state.model = model; chooseCondition();
         }, state.imputer === im && state.model === model);
         cell.style.setProperty("--progress", (100 * ratio) + "%");
         cell.className = "score-cell";
@@ -271,7 +308,7 @@
       const run = vision.runs.find(r => r.split === state.split && r.model === model);
       const {value, ratio} = metricValue(run);
       const b = button(label + " · " + metrics[state.metric].name + " " + value, "", () => {
-        selectedByAP = null; state.image = model; chooseCondition();
+        state.image = model; chooseCondition();
       }, state.image === model);
       b.className = "image-score";
       const bar = element("i", "score-bar");
@@ -431,17 +468,6 @@
     $("mode-tabs").hidden = view !== "text";
     $("imputer-field").hidden = $("model-field").hidden = image;
     $("image-model-field").hidden = !image && !paired;
-    const scope = searchScope(view), search = selections[scope];
-    $("select-best").textContent = "전체 " + search.n + "조합 · 최고 " + (paired ? "평균 AP" : "AP");
-    $("select-best").title = search.rule;
-    const apNote = $("ap-selection-note");
-    apNote.hidden = selectedByAP !== scope;
-    if (!apNote.hidden) {
-      const tv = sr().ap, iv = vr().ap;
-      apNote.textContent = paired ? "학습 검증 AP  ·  텍스트 " + tv.toFixed(4) + "  +  이미지 " + iv.toFixed(4) +
-        "  →  동일 가중 평균 " + ((tv + iv) / 2).toFixed(4) + "  ·  동일 추출 방식의 전체 " + search.n + "쌍 중 1위" :
-        "학습 검증 AP " + (image ? iv : tv).toFixed(4) + "  ·  전체 " + search.n + "개 조합 중 1위";
-    }
     $("performance-page").hidden = !(image || (view === "text" && mode === "performance"));
     $("predict-page").hidden = !(view === "text" && mode === "predict");
     $("analysis-page").hidden = view !== "analysis";
@@ -449,25 +475,26 @@
     if (!$("performance-page").hidden) renderModels();
     if (!$("predict-page").hidden) renderInput();
     if (view === "analysis") {
-      window.RG3Analysis.render({sensorRun: sr(), imageRun: vr(), displayId});
+      window.RG3Analysis.render({sensorRun: sr(), imageRun: vr(), displayId, evidence: analysisEvidence});
       if ($("case-evidence").open) renderProducts();
     }
-    window.RG3Rationale?.render({split: state.split, sensorRun: sr(), imageRun: vr(), selectedByAP});
-    window.RG3Line?.setContext({active: view === "line", pipeline: pipeline(), run: sr(), split: state.split});
+    window.RG3Line?.setContext({active: view === "line", pipeline: pipeline(), run: sr(), split: state.split, displayId});
   }
   function routeHash() {
     const hash = location.hash.slice(1);
-    return hash === "evaluation" || hash === "products" ? "analysis" : hash;
+    return hash === "evaluation" || hash === "products" || hash.startsWith("analysis/") ? "analysis" : hash;
   }
   function setRoute() {
     const previousHash = location.hash.slice(1);
     const hash = routeHash();
-    if (hash !== previousHash) history.replaceState(history.state, "", "#" + hash);
-    if (hash !== "analysis") state.caseOutcome = null;
-    const openCases = hash === "analysis" && (Boolean(state.caseOutcome) || previousHash === "products");
-    if (openCases) {
-      document.querySelectorAll("#model-analysis details[open]").forEach(detail => { detail.open = false; });
-    }
+    const previousEvidence = analysisEvidence;
+    const requested = previousHash === "products" ? "products" : previousHash.slice("analysis/".length);
+    analysisEvidence = hash === "analysis" && window.RG3Analysis.evidenceKeys.includes(requested) ? requested : "";
+    const canonical = analysisEvidence ? "analysis/" + analysisEvidence : hash;
+    if (canonical !== previousHash) history.replaceState(history.state, "", "#" + canonical);
+    const openCases = analysisEvidence === "products";
+    if (!openCases) state.caseOutcome = null;
+    $("analysis-back").hidden = !analysisEvidence;
     $("case-evidence").open = openCases;
     state.view = Object.hasOwn(titles, hash) ? hash : "text";
     if (hash === "simulate") state.mode = "predict";
@@ -476,6 +503,19 @@
       const filter = $("case-filters").querySelector("[data-outcome-filter]");
       filter?.focus({preventScroll:true});
       filter?.scrollIntoView({block:"center"});
+    } else if (hash === "analysis" && (analysisEvidence || previousEvidence)) {
+      const target = analysisEvidence ? $("analysis-back") :
+        $("analysis-page").querySelector('details[data-evidence="'+previousEvidence+'"] > summary');
+      // Wait until the presentation pager restores the overview section before focusing it.
+      requestAnimationFrame(() => requestAnimationFrame(() => target?.focus()));
+    }
+  }
+  function returnToAnalysis() {
+    if (history.state?.fromAnalysisOverview) {
+      history.back();
+    } else {
+      history.replaceState(null, "", "#analysis");
+      setRoute();
     }
   }
   function init() {
@@ -484,7 +524,7 @@
     options($("imputer"), imputers); options($("split"), splits); options($("sensor-model"), textModels);
     options($("vision-model"), imageModels);
     [["imputer", "imputer"], ["split", "split"], ["sensor-model", "model"], ["vision-model", "image"]].forEach(([id, key]) => {
-      $(id).addEventListener("change", event => {selectedByAP = null; state[key] = event.target.value; chooseCondition();});
+      $(id).addEventListener("change", event => {state[key] = event.target.value; chooseCondition();});
     });
     bindTabs($("metric-tabs"), tab => { state.metric = tab.dataset.metric; renderScores(); });
     bindTabs($("score-view-tabs"), tab => {
@@ -492,9 +532,14 @@
       const textMode = state.view === "text";
       renderScoreDetail(textMode, textMode ? sr() : vr());
     });
-    $("select-best").addEventListener("click", () => {selectBest(state.view, true); chooseCondition();});
-    $("case-evidence").addEventListener("toggle", () => {
-      if (state.view === "analysis" && $("case-evidence").open) renderProducts();
+    $("analysis-back").addEventListener("click", returnToAnalysis);
+    $("analysis-page").addEventListener("click", event => {
+      const summary = event.target.closest("details[data-evidence] > summary");
+      if (!summary) return;
+      event.preventDefault();
+      const key = summary.parentElement.dataset.evidence;
+      history.pushState({fromAnalysisOverview:true}, "", "#analysis/" + key);
+      setRoute();
     });
     $("case-id").addEventListener("change", e => {state.caseId = e.target.value; renderProducts();});
     $("case-prev").addEventListener("click", () => moveCase(-1)); $("case-next").addEventListener("click", () => moveCase(1));
@@ -507,17 +552,7 @@
     $("reveal").addEventListener("click", () => {state.reveal = true; drawPrediction();});
     document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => {state.mode = b.dataset.mode; renderPage();}));
     window.addEventListener("hashchange", setRoute);
-    const initialView = routeHash();
-    if (initialView === "image") selectBest("image", false);
-    else if (initialView === "analysis") selectBest("analysis", false);
-    else selectBest("text", false);
-    // Start with the strongest companion for this cohort until the presenter picks another one.
-    if (initialView === "image") {
-      const t = topAP(sensor.runs.filter(r => r.split === state.split));
-      state.imputer = t.imputer; state.model = t.model;
-    } else if (initialView !== "analysis") {
-      state.image = topAP(vision.runs.filter(r => r.split === state.split)).model;
-    }
+    selectInitialModels(routeHash());
     const requested = new URLSearchParams(location.search);
     for (const [param,key,allowed] of [["imputer","imputer",imputers],["split","split",splits],["text","model",textModels],["image","image",imageModels]]) {
       const value = requested.get(param);
