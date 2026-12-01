@@ -59,10 +59,16 @@
 .ia-points dd strong {color:#f1f6fc;line-height:1.35;font-size:1.08em;font-weight:670}
 .ia-correlation {display:block;margin-top:5px}
 .ia-points dd small {color:#bac9d9;white-space:nowrap;font-variant-numeric:tabular-nums}
-.ia-answer .ia-screening {margin-top:9px;padding-top:7px;border-top:1px solid var(--ia-rule);font-size:.94em}
-.ia-screening strong {color:var(--ia-cyan)}
-.ia-types .ia-paired-recall {margin:0 0 10px;padding:0 0 9px;border-top:0;border-bottom:1px solid var(--ia-rule)}
-.ia-paired-recall strong {display:block;font-size:1.13em;line-height:1.4;margin-bottom:3px;font-variant-numeric:tabular-nums}
+.ia-paired-recall {margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--ia-rule)}
+.ia-paired-recall .ia-selection {margin:3px 0 10px;color:#afc2d5;font-size:.85em}
+.ia-selection b {color:#dfebf4;font-weight:600}
+.ia-test-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;gap:8px}
+.ia-test-metrics > div+div {border-left:1px solid var(--ia-rule);padding-left:clamp(8px,1.5vw,22px)}
+.ia-test-metrics dt {color:#c7d7e5;font-size:.86em;line-height:1.35}
+.ia-test-metrics dd {display:flex;align-items:baseline;gap:0 8px;flex-wrap:wrap;margin:2px 0 0;font-variant-numeric:tabular-nums}
+.ia-test-metrics strong {font-size:clamp(21px,2vw,32px);line-height:1.14;color:#ecf4ff}
+.ia-test-metrics > div:first-child strong {color:var(--ia-cyan)}
+.ia-test-metrics dd span {font-size:.86em;color:#adbed0;white-space:nowrap}
 .ia-why {display:block;margin-top:4px;color:#c5d6e6;line-height:1.45}
 #analysis-back {margin:0 0 7px;color:#b8edf4}
 #analysis-page:has(#case-evidence[open]) #model-analysis,

@@ -43,16 +43,17 @@
     }));
     const spatial = window.RG3_VISION.spatialControl.splits;
     const splitProfiles=ranked.flatMap(f=>f.profiles.filter(p=>p.run.split==="stratified"));
-    const bestValidation=rows=>rows.reduce((a,b)=>a.run.ap>=b.run.ap?a:b);
-    const text=bestValidation(splitProfiles.filter(p=>p.run.imputer));
-    const photo=bestValidation(splitProfiles.filter(p=>!p.run.imputer));
+    const byValidation=(a,b)=>b.run.ap-a.run.ap;
+    const textCandidates=splitProfiles.filter(p=>p.run.imputer).sort(byValidation);
+    const imageCandidates=splitProfiles.filter(p=>!p.run.imputer).sort(byValidation);
+    const [text]=textCandidates, [photo]=imageCandidates;
+    const imputerNames={mean:"평균값",median:"중앙값",tree:"결정나무",linear:"선형회귀"};
     function reason(family, high) {
       const examples=family.profiles.filter(p=>p.run.split==="stratified");
       const example=examples.reduce((a,b)=>a.run.ap>=b.run.ap?a:b);
       let method, condition="층화추출";
       if (example.run.imputer) {
-        const names={mean:"평균값",median:"중앙값",tree:"결정나무",linear:"선형회귀"};
-        condition+=" · "+names[example.run.imputer]+" 대치";
+        condition+=" · "+imputerNames[example.run.imputer]+" 대치";
         if (high && example.run.model==="rf") {
           const {split,imputer}=example.run;
           const data=window.RG3_SENSOR;
@@ -60,17 +61,7 @@
           const tree=data.runs.find(r=>r.imputer===imputer && r.split===split && r.model==="dt");
           const missed=new Set(tree.ids.filter((id,i)=>tree.truth[i] && !tree.pred[i]));
           const found=example.run.ids.filter((id,i)=>missed.has(id) && example.run.pred[i]).length;
-          const firstSensors=new Map();
-          for (const nodes of model.forest) {
-            if (nodes[0].length===1) continue;
-            const name=data.features[nodes[0][0]].label;
-            firstSensors.set(name,(firstSensors.get(name) || 0)+1);
-          }
-          const sensors=[...firstSensors].sort((a,b)=>b[1]-a[1]).slice(0,2).map(([name])=>escape(name));
-          const exampleSensors=sensors.length===2 ? "랜덤포레스트에서는 어떤 나무는 "+sensors[0]+"부터, 어떤 나무는 "+sensors[1]+"부터 확인합니다. " : "";
-          return "결정나무는 제품 하나를 한 경로로 판정합니다. "+exampleSensors+
-            "나무 "+model.forest.length+"개의 예측을 평균내므로 한 나무가 놓친 불량도 잡을 수 있습니다. "+condition+"에서 결정나무가 놓친 불량 "+missed.size+
-            "개 중 랜덤포레스트는 "+found+"개를 찾았습니다.";
+          return "센서 조합을 달리한 나무 "+model.forest.length+"개의 판단을 모아, 단일 결정나무가 놓친 불량 "+missed.size+"개 중 "+found+"개를 찾았습니다.";
         }
         const first=example.entry.importance[0];
         method=first.deltaAP>0
@@ -92,10 +83,11 @@
           : "이미지 MLP는 사진을 한 줄로 펼쳐 각 위치의 색을 조합합니다.";
         if (!high && example.run.model==="mlp") {
           const atHalf=example.run.scores.filter((s,i)=>s>=.5 && !example.run.truth[i]).length;
-          const criterion="층화추출에서 선택한 불량 경보 기준은 약 <b>"+example.run.threshold.toFixed(3)+"</b>입니다. 출력이 이 값 이상이면 불량입니다.";
-          const change=example.run.threshold<.5 && example.fp>atHalf
-            ? " 같은 양품 "+(example.fp+example.tn)+"장에 기준 0.50을 적용하면 "+atHalf+"장, 선택한 기준에서는 "+example.fp+"장에 경보를 냈습니다." : "";
-          return "MLP는 같은 흠집도 위치가 달라지면 다른 픽셀에서 그 모양을 배워야 합니다. "+criterion+change;
+          const threshold=example.run.threshold.toFixed(3);
+          const criterion=example.run.threshold<.5 && example.fp>atHalf
+            ? "경보 기준을 "+threshold+"로 낮추자 양품 오답이 늘었습니다."
+            : "경보 기준은 "+threshold+"입니다.";
+          return "흠집 위치가 바뀌면 같은 모양도 다시 배워야 합니다. "+criterion;
         }
       }
       return method+" "+condition+"에서 불량 "+(example.tp+example.fn)+"개 중 "+example.tp+
@@ -105,17 +97,20 @@
       return '<div><dt>'+label+'</dt><dd><strong>'+family.name+'</strong> <small>평균 F1 '+family.meanF1.toFixed(3)+
         '</small><span class="ia-why"><b>이유 : </b>'+reason(family,high)+'</span></dd></div>';
     }
-    const chosenImputer = {mean:"평균값",median:"중앙값",tree:"결정나무",linear:"선형회귀"}[text.run.imputer];
+    const chosenImputer=imputerNames[text.run.imputer];
     const photoHits=new Set(photo.run.ids.filter((id,i)=>photo.run.truth[i] && photo.run.pred[i]));
     const sharedHits=text.run.ids.filter((id,i)=>text.run.truth[i] && text.run.pred[i] && photoHits.has(id)).length;
-    const coverage=photoHits.size ? (100*sharedHits/photoHits.size).toFixed(1)+'%' : '';
-    const useCase='<p class="ia-screening ia-paired-recall"><strong id="ia-paired-question">'+(coverage ? coverage+' · ' : '')+
-      '이미지 모델이 잡은 불량을 텍스트 모델도 잡았나?</strong> '+
-      (photoHits.size ? photo.name+'이 맞힌 불량 '+photoHits.size+'개 중 '+sharedHits+'개를 '+text.name+
-        '가 외관검사 전에 찾았습니다.' : '이번 시험에서 이미지 모델이 맞힌 불량이 없어 비율을 계산할 수 없습니다.')+
-      ' 전체 불량 기준 Recall은 '+(text.tp+text.fn ? (100*text.tp/(text.tp+text.fn)).toFixed(1)+'% ('+text.tp+'/'+(text.tp+text.fn)+')' : '해당 없음')+
-      '입니다. 양품 '+(text.fp+text.tn)+'개 중 '+text.fp+'개에 경보를 냈습니다.'+
-      (sharedHits ? ' 외관검사 전에 먼저 확인할 제품을 고르는 데 쓸 수 있습니다.' : '')+'</p>';
+    const percent=(part,total)=>total ? (100*part/total).toFixed(1)+'%' : '산출 불가';
+    const metrics=[
+      [labels[photo.run.model]+'이 잡은 불량 중 공동 검출',sharedHits,photoHits.size],
+      ['전체 불량 중 검출 · Recall',text.tp,text.tp+text.fn],
+      ['양품 오답',text.fp,text.fp+text.tn]
+    ];
+    const useCase='<div class="ia-paired-recall"><h2 id="ia-paired-question">외관검사 전, 센서값으로 몇 개를 찾았나?</h2>'+
+      '<p class="ia-selection">층화추출 · 검증 AP 각 1위 <b>'+text.name+'</b> ('+chosenImputer+' 대치, '+text.run.ap.toFixed(3)+
+      ') · <b>'+photo.name+'</b> ('+photo.run.ap.toFixed(3)+')</p>'+
+      '<dl class="ia-test-metrics">'+metrics.map(([label,part,total])=>'<div><dt>'+label+'</dt><dd><strong>'+
+        percent(part,total)+'</strong> <span>'+part+' / '+total+'개</span></dd></div>').join('')+'</dl></div>';
     const answer=useCase+'<dl class="ia-points">'+point('성능이 우수한 모델',ranked[0],true)+
       point('성능이 낮은 모델',ranked[ranked.length-1],false)+'</dl>';
     const headers=['모델',...Object.values(splitNames),'평균'];
@@ -156,14 +151,17 @@
       grid(['추출 방식','원래 사진 AUC','픽셀을 섞은 사진 AUC'],spatialRows,'같은 제품에서 픽셀 배치에 따른 CNN 판별력 비교')+
       '<p>각 픽셀의 색을 그대로 두고 위치만 같은 순서로 뒤섞었습니다. 같은 CNN을 같은 제품으로 다시 학습한 뒤 시험했습니다. AUC가 클수록 양품과 불량을 잘 구분합니다.</p>'+
       '<p>세 추출 방식 중 원래 사진의 AUC가 더 높았던 경우는 '+splits.filter(split=>spatial[split].originalAuc>spatial[split].permutedAuc).length+'개입니다. 이 실험은 사진의 배치가 판별에 미친 영향을 확인합니다.</p>');
-    const common=slide('paired-recall','같은 제품에서 비교','이미지 모델이 맞힌 불량을 센서값만으로 미리 찾았나?',
-      '<p>층화추출에서 학습 검증 AP로 고른 '+photo.name+'과 '+text.name+'('+chosenImputer+' 대치)를 같은 시험 제품에 적용했습니다. 외관검사 기록이 불량인 제품만 제품 ID로 대조했습니다.</p>'+
-      grid(['질문','잡은 제품 / 기준 제품','비율'],[
-        ['이미지가 맞힌 불량 중 텍스트도 맞힌 제품',sharedHits+' / '+photoHits.size,coverage || '산출 불가'],
-        ['전체 불량 중 텍스트가 맞힌 제품',text.tp+' / '+(text.tp+text.fn),text.tp+text.fn?(100*text.tp/(text.tp+text.fn)).toFixed(1)+'%':'산출 불가'],
-        ['전체 양품 중 텍스트가 불량으로 본 제품',text.fp+' / '+(text.fp+text.tn),text.fp+text.tn?(100*text.fp/(text.fp+text.tn)).toFixed(1)+'%':'산출 불가']
-      ],'공동 검출과 텍스트 모델의 전체 시험 결과')+
-      '<p>센서값으로 먼저 검사할 제품을 고르는 데 활용할 수 있습니다. 실제 출하에 쓸 수 있는지는 새로운 생산일에도 놓치는 불량과 양품 오답이 허용 범위에 드는지 확인해야 합니다.</p>');
+    const candidate=p=>p.name+(p.run.imputer?' ('+imputerNames[p.run.imputer]+')':'')+' · '+p.run.ap.toFixed(3);
+    const common=slide('paired-recall','모델 선정과 시험 결과','왜 이 두 모델을 비교했나?',
+      '<p>양품과 불량의 비율을 유지하는 층화추출을 사용했습니다. 시험 전에 학습 자료를 세 묶음으로 나눠 교차검증하고, 센서와 이미지에서 각각 AP가 가장 높은 모델을 골랐습니다. AP는 실제 불량이 예측 순위 앞쪽에 모일수록 높아집니다.</p>'+
+      grid(['비교 대상','검증 AP 1위','검증 AP 2위'],[
+        ['텍스트 '+textCandidates.length+'개 조합',candidate(text),candidate(textCandidates[1])],
+        ['이미지 '+imageCandidates.length+'개 모델',candidate(photo),candidate(imageCandidates[1])]
+      ],'층화추출에서 입력별 검증 AP 상위 두 모델')+
+      '<h4>같은 시험 제품 '+text.run.ids.length+'개에서 확인한 결과</h4>'+
+      grid(['센서 모델 판정','제품 수','비율'],metrics.map(([label,part,total])=>
+        [label,part+' / '+total,percent(part,total)]),'공동 검출과 텍스트 모델의 시험 결과')+
+      '<p>외관검사 기록을 정답으로 삼고 제품 ID로 비교했습니다. 이미지 평가에는 추가 불량의 합성 이미지가 포함됩니다.</p>');
     const mlp=families.get('이미지 MLP').find(p=>p.run.split==='stratified');
     const atHalf=mlp.run.scores.reduce((counts,s,i)=>{
       if (s>=.5) counts[mlp.run.truth[i]]++;

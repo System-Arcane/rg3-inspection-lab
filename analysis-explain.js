@@ -32,13 +32,13 @@
     const first=model.importance[0], name=escape(first.label);
     const r=pearson(measurements(sensorRun,first));
     const explanation=first.deltaAP>0
-      ? "검증에서 "+name+" 값만 제품 간에 섞자 평균 정밀도(AP)가 "+first.deltaAP.toFixed(3)+" 낮아졌습니다. 24개 센서 중 하락 폭이 가장 컸습니다."
-      : "각 센서값을 섞기 전후의 검증 AP를 비교했습니다. 이 조합에서는 AP를 떨어뜨린 센서가 없었습니다.";
-    const correlation=r===null?"":'<small class="ia-correlation">피어슨 r = '+r.toFixed(3)+' · 시험 제품의 센서값과 양불(양품 0, 불량 1)</small>';
+      ? "이 값만 제품끼리 섞자 검증 AP가 "+first.deltaAP.toFixed(3)+" 하락했습니다. 24개 센서 중 가장 큰 감소입니다."
+      : "어느 센서값을 섞어도 검증 AP가 떨어지지 않았습니다.";
+    const correlation=r===null?"":'<small class="ia-correlation" title="시험 제품의 센서값과 양불(양품 0, 불량 1) 간 피어슨 상관계수">외관검사 결과와 피어슨 r = '+r.toFixed(3)+'</small>';
     const reasons={
-      dt:["센서값이 같은 구간에 속한 제품", "결정나무는 학습한 기준값으로 제품을 나눕니다. 외관이 달라도 같은 분기를 거친 제품에는 같은 판정을 내립니다."],
-      rf:["여러 나무가 같은 생산 조건을 단서로 학습", "불량이 특정 생산 조건에 몰리면 여러 나무가 그 조건을 불량의 특징으로 배울 수 있습니다. 다른 조건에서 생긴 불량에는 양품 판정이 모일 수 있습니다."],
-      mlp:["학습 때 함께 나타난 센서값 조합", "MLP는 여러 센서값의 조합으로 양불을 배웁니다. 학습 때 양품에 흔했던 조합으로 생산된 제품은 표면에 결함이 생겨도 양품으로 판단할 수 있습니다."]
+      dt:["같은 분기, 같은 판정", "외관이 달라도 센서값이 같은 분기를 거치면 결정나무는 두 제품을 같은 등급으로 판정합니다."],
+      rf:["특정 생산 조건에 몰린 불량", "여러 나무가 그 조건을 불량의 특징으로 배우면 다른 조건에서 생긴 불량을 놓칠 수 있습니다."],
+      mlp:["양품과 비슷한 센서값 조합", "표면에 결함이 있어도 센서값 조합이 학습 때 본 양품과 비슷하면 양품으로 판정할 수 있습니다."]
     };
     const [cause,why]=reasons[sensorRun.model];
     const gap='<small class="ia-correlation">AUC · 학습 '+model.trainingFit.rocAuc.toFixed(3)+' / 교차검증 '+model.validationRocAuc.toFixed(3)+'</small>';
@@ -54,25 +54,25 @@
     const masked=imageRun.errorMaskCounts;
     const moreGood=image.counts.fp>=image.counts.fn;
     const corrections=moreGood?masked?.fpToGood:masked?.fnToFail;
-    const truth=moreGood?"양품":"불량", original=moreGood?"불량":"양품";
+    const truth=moreGood?"양품":"불량";
     const errors=moreGood?image.counts.fp:image.counts.fn;
     const most=corrections?Math.max(...corrections):0;
     const region=most?regionName(corrections.indexOf(most)):"";
     const name=imageRun.model.toUpperCase();
-    const title=most ? region+"의 모양·색에 민감" : (name==="MLP"?"픽셀 위치에 민감한 구조":"작은 자국을 줄여 보는 구조");
+    const title=most ? region+"의 색·윤곽에 민감" : (name==="MLP"?"픽셀 위치에 민감":"사진 축소 과정");
     const reason=most
-      ? name+(name==="CNN"?"이 ":"가 ")+original+"으로 잘못 본 "+truth+" "+errors+"장 중 "+most+"장은 이 칸만 가리자 "+truth+"으로 돌아왔습니다. 모델이 이 구역의 색이나 윤곽을 판정의 단서로 사용했을 가능성이 있습니다."
-      : (name==="MLP"?"MLP는 각 위치의 픽셀 색에 서로 다른 가중치를 줍니다. 제품 윤곽이 조금 이동하면 같은 모양에도 반응이 달라질 수 있습니다.":"CNN은 사진을 여러 번 줄여 특징을 모읍니다. 작은 가스 자국은 이 과정에서 약해질 수 있습니다.");
-    const answer='<dl class="ia-points"><div><dt>주요 이미지 영역 · '+name+'</dt><dd><strong>'+area+'</strong><span class="ia-why">사진을 12칸으로 나눠 한 칸씩 가렸습니다. 이 칸을 가리자 모델 출력이 평균 '+(100*peak).toFixed(1)+'%p 변해 영향이 가장 컸습니다.</span></dd></div>'+
+      ? "이 칸을 가리자 "+truth+"을 잘못 판정한 "+errors+"장 중 "+most+"장이 정답으로 바뀌었습니다."
+      : (name==="MLP"?"MLP는 위치마다 다른 가중치를 써서 같은 모양이 옆으로 옮겨져도 판정이 바뀔 수 있습니다.":"CNN이 사진을 줄여 특징을 모을 때 작은 가스 자국이 흐려질 수 있습니다.");
+    const answer='<dl class="ia-points"><div><dt>주요 이미지 영역 · '+name+'</dt><dd><strong>'+area+'</strong><span class="ia-why">이 칸을 가렸을 때 모델 출력이 평균 '+(100*peak).toFixed(1)+'%p 변했습니다. 12칸 중 가장 큰 변화입니다.</span></dd></div>'+
       '<div><dt>오차 원인 '+(most?'검토 · 가림 실험':'후보')+'</dt><dd><strong>'+title+'</strong><span class="ia-why">'+reason+'</span></dd></div></dl>';
     return {answer};
   }
 
   function overviewLimits() {
-    const answer='<dl class="ia-points"><div><dt>예측의 한계</dt><dd><strong>작업장 기온이 달라지면 같은 설정으로 만든 제품도 다르게 식을 수 있습니다.</strong>'+
-      '<span class="ia-why">작업장이 추워지면 금형에서 꺼낸 제품 표면이 더 빨리 식을 수 있습니다. 부위마다 식는 속도가 달라지면 수축 차이로 제품이 휠 수 있습니다. 현재 모델은 실내 온도를 입력받지 않습니다.</span></dd></div>'+
-      '<div><dt>개선 방향</dt><dd><strong>사출기 옆에 온도계 설치</strong><span class="ia-why">제품마다 생산 시각의 실내 온도를 기록하고, 다른 생산일에도 예측이 맞는지 확인합니다.</span>'+
-      '<strong>대안 모델 · 오토인코더</strong><span class="ia-why">양품 센서값만 학습합니다. 새 제품의 센서값을 복원했을 때 원래 값과 차이가 크면 검사 대상으로 표시합니다.</span></dd></div></dl>';
+    const answer='<dl class="ia-points"><div><dt>예측의 한계</dt><dd><strong>작업장 기온 미측정</strong>'+
+      '<span class="ia-why">추운 날 제품 표면이 더 빨리 식으면 부위별 수축 차이로 제품이 휠 수 있습니다.</span></dd></div>'+
+      '<div><dt>개선 방향</dt><dd><strong>사출기 옆 온도계</strong><span class="ia-why">생산 시각의 기온을 기록해 다른 날의 예측을 검증합니다.</span>'+
+      '<strong>대안 모델 · 오토인코더</strong><span class="ia-why">양품만 학습하고, 새 제품의 센서값과 복원값 차이가 크면 검사합니다.</span></dd></div></dl>';
     const improve=slide("작업장 기온이 예측에 영향을 주는지 어떻게 확인할까?",
       '<p><strong>지금 측정한 온도</strong>　24개 입력에는 배럴·호퍼 온도와 금형 두 지점의 온도가 있습니다. 작업장 기온은 기록하지 않아 이번 시험에서 계절의 영향은 따로 측정하지 못했습니다.</p>'+
       '<p><strong>현장 측정</strong>　사출기 옆에 온도계를 설치하고, 생산 시각을 기준으로 실내 온도와 금형 온도, 냉각 후 외관검사 결과를 같은 제품 ID에 연결합니다. 부위마다 식는 속도가 다르면 제품이 휠 수 있습니다. <a href="https://help.autodesk.com/cloudhelp/2016/ENU/MoldflowAdviser-UsersGuide/files/GUID-D8F1A55B-76D6-4158-A6FC-03937B9C3DCE.htm" target="_blank" rel="noopener noreferrer">Autodesk 금형 냉각 해설</a></p>'+
