@@ -27,6 +27,12 @@ def counts(y, prediction):
             "fn": int(np.sum(y & ~prediction)), "tn": int(np.sum(~y & ~prediction))}
 
 
+def month_totals(df):
+    months = pd.to_datetime(df.TimeStamp, errors="raise").dt.strftime("%Y-%m")
+    return {month: {"pass": int(group.PassOrFail.eq("Y").sum()), "fail": int(group.PassOrFail.eq("N").sum())}
+            for month, group in df.groupby(months)}
+
+
 def describe_test(run, df, missing):
     rows = df.loc[run["ids"]]
     y = rows.PassOrFail.eq("N").to_numpy()
@@ -140,6 +146,7 @@ def run(dataset, output, sensor_api=None):
     bundle = {"method": {"folds": 3, "repeats": REPEATS, "score": "average_precision",
                          "source": "out_of_fold_training_predictions"},
               "overview": {"total": len(df), "pass": int((y == 0).sum()), "fail": int(y.sum()),
+                           "byProductionMonth": month_totals(df),
                            "missingPass": int((missing & (y == 0)).sum()),
                            "missingFail": int((missing & (y == 1)).sum()),
                            "strongestPearson": {"key": strongest,

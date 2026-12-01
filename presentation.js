@@ -35,7 +35,7 @@
         const open=get(".ia-finding details[open]");
         if (open) return Array.from(open.querySelectorAll(".ia-evidence > [data-ia-slide]"),el=>set(el.dataset.iaSlide,el));
         return [set("모델별 성능",get(".ia-types")),set("한계와 개선",get(".ia-limits")),
-          set("주요 변수와 오차",get("#analysis-conditions-slot"),get(".ia-factors"))];
+          set("주요 변수와 오차",get(".ia-factors"))];
       }
       case "line-page":
         return [set("가상 사출 라인과 제어",get(".ln-stage")),set("텍스트 모델 판정",get(".ln-output")),set("제품 측정과 기록",get(".ln-reads"),get(".ln-history-head"),get(".ln-history"))];
@@ -111,6 +111,12 @@
   // The confusion matrix can make this pane tall enough to require a second page.
   // Keep the score controls the presenter just used on screen after measuring again.
   node("#performance-page .score-section").addEventListener("click",()=>{index=1;},true);
+  const keepFactorCard=event=>{
+    const card=event.target.closest(".ia-factors");
+    if (card && !card.querySelector("details[open]")) index=2;
+  };
+  node("#analysis-page").addEventListener("click",keepFactorCard,true);
+  node("#analysis-page").addEventListener("change",keepFactorCard,true);
   button.addEventListener("click",async()=>{
     if(fallback) {fallback=false;schedule();return;}
     const enter=doc.requestFullscreen||doc.webkitRequestFullscreen;

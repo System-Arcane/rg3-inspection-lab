@@ -4,7 +4,7 @@
   const sections = [
     ["types", "성능이 우수하거나 낮은 데이터의 특성 분석", "전체 모델 성능과 불량 유형 보기"],
     ["limits", "모델의 한계점 및 성능 개선 방안 제시", "현재 모델 개선안과 오토인코더 실험 보기"],
-    ["factors", "주요 영향 변수 및 오차 발생 원인 검토", "선택한 조합의 측정값과 판정 근거 보기"]
+    ["factors", "주요 영향 변수 및 오차 발생 원인 검토", "선택 모델의 판정 근거 보기"]
   ];
 
   function compareSplits(sensorRun, imageRun) {
@@ -60,34 +60,51 @@
       '<p>두 모델이 모두 잡은 불량을 우선하고, 없으면 한 모델이 잡은 불량, 그다음은 실제 불량 중 제품 번호가 가장 빠른 사례를 사용했습니다. 가린 칸에는 제품과 배경이 함께 있을 수 있습니다.</p></section>';
   }
 
-  function render({sensorRun, imageRun, displayId, evidence}) {
+  function modelSelectors(models) {
+    const groups=["text","image"].map(kind=>{
+      const label=kind==="text"?"텍스트":"이미지";
+      const buttons=Object.entries(models[kind]).map(([key,name])=>
+        '<button type="button" aria-pressed="false" data-factor-kind="'+kind+'" data-factor-model="'+key+'" aria-label="'+label+' '+name+' 분석">'+name+'</button>').join('');
+      return '<div role="group" aria-label="'+label+' 모델"><span>'+label+'</span><div>'+buttons+'</div></div>';
+    });
+    return '<aside class="ia-selector" aria-label="분석할 모델 선택"><h2 id="ia-title-factors">주요 영향 변수 및 오차 발생 원인 검토</h2>'+
+      '<div class="ia-model-picks">'+groups.join("")+'</div><div id="analysis-conditions-slot"></div></aside>';
+  }
+
+  function render({sensorRun, imageRun, displayId, evidence, factorKind, models}) {
     const root = document.getElementById("model-analysis");
     if (!root.firstElementChild) {
       root.innerHTML = '<div class="ia-findings">'+
         finding(sections[0], window.RG3Cases.overview())+
         finding(sections[1], window.RG3Explain.overviewLimits())+
-        '<div id="analysis-conditions-slot"></div>'+
-        finding(sections[2], {answer:"",evidence:""})+'</div>';
+        '<section class="ia-finding ia-factors" aria-labelledby="ia-title-factors">'+modelSelectors(models)+
+        '<div class="ia-answer" aria-live="polite"></div><details data-evidence="factors"><summary>'+sections[2][2]+'</summary><div class="ia-evidence"></div></details></section></div>';
     }
     const factors = root.querySelector(".ia-factors");
-    const key = [sensorRun.split, sensorRun.imputer, sensorRun.model, imageRun.model].join("|");
+    const key = [sensorRun.split, sensorRun.imputer, sensorRun.model, imageRun.model, factorKind].join("|");
     if (factors.dataset.condition !== key) {
-      renderFactors(factors, sensorRun, imageRun, displayId);
+      factors.dataset.kind=factorKind;
+      const active=factorKind==="text"?sensorRun.model:imageRun.model;
+      factors.querySelectorAll("[data-factor-model]").forEach(btn=>{
+        btn.setAttribute("aria-pressed",btn.dataset.factorKind===factorKind && btn.dataset.factorModel===active);
+      });
+      renderFactors(factors, sensorRun, imageRun, displayId, factorKind);
       factors.dataset.condition = key;
     }
     root.querySelectorAll("details").forEach(el => {el.open = el.dataset.evidence === evidence;});
   }
 
-  function renderFactors(card, sensorRun, imageRun, displayId) {
+  function renderFactors(card, sensorRun, imageRun, displayId, factorKind) {
     const analysis = window.RG3_ANALYSIS;
     const model = analysis.runs[[sensorRun.imputer,sensorRun.split,sensorRun.model].join("|")];
     const image = analysis.runs[["image",imageRun.split,imageRun.model].join("|")];
     const args = {sensorRun, imageRun, model, image, displayId, overview:analysis.overview, outsideIds:analysis.outsideTrainingRange[sensorRun.split]};
-    const content = window.RG3Explain.factors(args);
+    const text = factorKind==="text";
+    const content = text ? window.RG3Explain.textFactors(args) : window.RG3Explain.imageFactors(args);
     card.querySelector(".ia-answer").innerHTML = content.answer;
     card.querySelector(".ia-evidence").innerHTML = content.evidence +
-      window.RG3Cases.conditionEvidence(args) + window.RG3Explain.conditionEvidence(args) +
-      maskedPhotoEvidence(sensorRun.split,displayId) + compareSplits(sensorRun,imageRun);
+      (text ? window.RG3Explain.conditionEvidence(args) : maskedPhotoEvidence(sensorRun.split,displayId)) +
+      window.RG3Cases.conditionEvidence(args) + compareSplits(sensorRun,imageRun);
   }
   window.RG3Analysis = {render, evidenceKeys: [...sections.map(([key]) => key), "products"]};
 })();

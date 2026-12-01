@@ -10,7 +10,37 @@
 .ia-findings {display:grid;gap:10px}
 #product-conditions-slot:empty,
 .ia-findings:has(.ia-types details[open], .ia-limits details[open]) #analysis-conditions-slot {display:none}
-#analysis-conditions-slot .controls {margin:4px 0 0}
+#analysis-conditions-slot .controls {display:grid;gap:3px;margin:7px 0 0}
+#analysis-conditions-slot .controls label {justify-content:space-between;padding:0 4px 0 7px;font-size:11px}
+#analysis-conditions-slot .controls select {min-height:24px;font-size:12px;padding-block:1px}
+#analysis-conditions-slot #model-field,#analysis-conditions-slot #image-model-field,
+.ia-factors[data-kind="image"] #imputer-field {display:none}
+.ia-selector {min-width:0}
+.ia-model-picks {display:grid;gap:4px;margin:8px 0 0}
+.ia-model-picks > div {display:flex;align-items:center;gap:5px;font-size:11px;color:var(--subtle)}
+.ia-model-picks > div > span {flex:0 0 3.1em;white-space:nowrap}
+.ia-model-picks > div > div {display:flex;flex:1;gap:2px}
+.ia-model-picks button {flex:1;padding:3px 4px;border:1px solid #334157;border-radius:4px;background:#111d2e;color:#bbcada;line-height:1.25;min-height:25px;white-space:nowrap;font:inherit;font-size:11px}
+.ia-model-picks button:hover,.ia-model-picks button:focus-visible {border-color:var(--ia-cyan);color:white}
+.ia-model-picks button[aria-pressed="true"] {border-color:#9b8bc1;background:#2b2540;color:#fff}
+.ia-model-picks button[data-factor-kind="image"][aria-pressed="true"] {border-color:#70b7c6;background:#16303a}
+.ia-factors {display:grid;grid-template-columns:minmax(195px,23%) minmax(0,1fr);align-content:start;column-gap:clamp(14px,2vw,26px);row-gap:4px}
+.ia-factors .ia-selector {grid-column:1;grid-row:1/3}
+.ia-factors .ia-answer {grid-column:2;grid-row:1}
+.ia-factors details {grid-column:2;grid-row:2;align-self:end}
+.ia-factors details[open] {grid-column:1/-1;grid-row:3}
+.ia-factors #ia-title-factors {font-size:clamp(16px,1.4vw,21px)}
+@media(min-width:841px) {
+  .ia-finding.ia-factors:not(:has(details[open])) {grid-template-columns:minmax(195px,23%) minmax(0,1fr);grid-template-rows:auto 1fr}
+  .ia-finding.ia-factors:not(:has(details[open])) .ia-answer {grid-row:1}
+  .ia-finding.ia-factors:not(:has(details[open])) details {grid-column:2;grid-row:2;align-self:end}
+}
+@media(max-width:720px) {
+  .ia-factors {grid-template-columns:1fr}
+  .ia-factors .ia-selector,.ia-factors .ia-answer,.ia-factors details,.ia-factors details[open] {grid-column:1;grid-row:auto}
+  .ia-model-picks {display:flex;flex-wrap:wrap;gap:5px 12px}
+  #analysis-conditions-slot .controls {display:flex;margin:5px 0}
+}
 .ia-finding {
   min-width:0;position:relative;padding:clamp(16px,1.6vw,26px) clamp(16px,2.2vw,32px);
   border:1px solid var(--ia-rule);border-radius:8px;background:#0c1420;--ia-accent:var(--ia-cyan);
@@ -27,9 +57,12 @@
 .ia-types .ia-points > div:last-child dt {color:var(--ia-amber)}
 .ia-points dd {padding-top:3px}
 .ia-points dd strong {color:#f1f6fc;line-height:1.35;font-size:1.08em;font-weight:670}
+.ia-correlation {display:block;margin-top:5px}
 .ia-points dd small {color:#bac9d9;white-space:nowrap;font-variant-numeric:tabular-nums}
 .ia-answer .ia-screening {margin-top:9px;padding-top:7px;border-top:1px solid var(--ia-rule);font-size:.94em}
 .ia-screening strong {color:var(--ia-cyan)}
+.ia-types .ia-paired-recall {margin:0 0 10px;padding:0 0 9px;border-top:0;border-bottom:1px solid var(--ia-rule)}
+.ia-paired-recall strong {display:block;font-size:1.13em;line-height:1.4;margin-bottom:3px;font-variant-numeric:tabular-nums}
 .ia-why {display:block;margin-top:4px;color:#c5d6e6;line-height:1.45}
 #analysis-back {margin:0 0 7px;color:#b8edf4}
 #analysis-page:has(#case-evidence[open]) #model-analysis,

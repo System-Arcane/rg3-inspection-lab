@@ -45,7 +45,7 @@
   const outcomeLabels = window.RG3Flow.outcomeLabels;
   const state = {
     view: "text", mode: "performance", imputer: "median", split: "random", model: "mlp",
-    image: "cnn", caseFilter: "actual", caseId: null, caseOutcome: null,
+    image: "cnn", factorKind:"text", caseFilter: "actual", caseId: null, caseOutcome: null,
     sampleFilter: "text", sampleId: null, raw: null, edited: false, reveal: false
   };
   const countsByRun = new WeakMap();
@@ -141,6 +141,7 @@
       url.searchParams.set("split",state.split);
       url.searchParams.set("text",state.model);
       url.searchParams.set("image",state.image);
+      if (state.factorKind==="image") url.searchParams.set("factor","image"); else url.searchParams.delete("factor");
       history.replaceState(history.state,"",url);
     }
     state.caseId = null; state.raw = null; state.sampleId = null; state.edited = false; state.reveal = false;
@@ -415,7 +416,7 @@
     if (!$("performance-page").hidden) renderModels();
     if (!$("predict-page").hidden) renderInput();
     if (view === "analysis") {
-      window.RG3Analysis.render({sensorRun: sr(), imageRun: vr(), displayId, evidence: analysisEvidence});
+      window.RG3Analysis.render({sensorRun: sr(), imageRun: vr(), displayId, evidence: analysisEvidence, factorKind:state.factorKind, models:{text:textModels, image:imageModels}});
       if ($("case-evidence").open) renderProducts();
     }
     const controls = $("conditions");
@@ -476,6 +477,13 @@
     $("open-score-matrix").addEventListener("click", () => $("score-matrix-dialog").showModal());
     $("analysis-back").addEventListener("click", returnToAnalysis);
     $("analysis-page").addEventListener("click", event => {
+      const factor = event.target.closest("button[data-factor-model]");
+      if (factor) {
+        state.factorKind=factor.dataset.factorKind;
+        state[state.factorKind==="text" ? "model" : "image"]=factor.dataset.factorModel;
+        chooseCondition();
+        return;
+      }
       const summary = event.target.closest("details[data-evidence] > summary");
       if (!summary) return;
       event.preventDefault();
@@ -500,6 +508,7 @@
       const value = requested.get(param);
       if (value && Object.hasOwn(allowed,value)) state[key] = value;
     }
+    if (requested.get("factor")==="image") state.factorKind="image";
     conditionValues(); updatePairs();
     $("workspace").hidden = false; $("load-status").hidden = true; setRoute();
   }

@@ -117,7 +117,7 @@ def augment(batch, generator):
 
 
 def fit_scores(images, y, fit, evaluation, model_name, seed, region_effects=None, defect_regions=None,
-               pixel_order=None):
+               pixel_order=None, error_mask_counts=None, threshold=None, translation_check=None):
     if np.intersect1d(fit, evaluation).size:
         raise ValueError("학습/평가 제품 ID가 겹칩니다.")
     torch.manual_seed(seed)
@@ -159,12 +159,30 @@ def fit_scores(images, y, fit, evaluation, model_name, seed, region_effects=None
     scores = []
     # 고정된 시험 모델에서만 입력 영역을 가린 뒤 점수 변화를 측정한다.
     # 모델과 문턱 선택에는 이 값을 사용하지 않는다.
-    changes = np.zeros((3, 4)) if region_effects is not None or defect_regions is not None else None
+    changes = np.zeros((3, 4)) if any(a is not None for a in (region_effects, defect_regions, error_mask_counts)) else None
+    if (error_mask_counts is not None or translation_check is not None) and threshold is None:
+        raise ValueError("영상 변경 전후 판정을 비교할 검증 기준이 필요합니다.")
+    flips = np.zeros((2, 12), dtype=int)
     with torch.inference_mode():
         for indexes in evaluation.split(BATCH):
             inputs = images[indexes].float().div_(255).sub_(mean).div_(std)
             original = classify(inputs).sigmoid()
             scores.append(original.numpy())
+            if translation_check is not None:
+                # Move the test photo two pixels horizontally in each direction. Replicate
+                # the edge pixels so the new border does not introduce a black stripe.
+                margin = 2
+                padded = F.pad(inputs, (margin, margin, 0, 0), mode="replicate")
+                width = inputs.shape[-1]
+                left = classify(padded[..., 2*margin:2*margin+width]).sigmoid() >= threshold
+                right = classify(padded[..., :width]).sigmoid() >= threshold
+                predicted = original >= threshold
+                changed = (left != predicted) | (right != predicted)
+                good = y[indexes] == 0
+                translation_check["pixels"] = margin
+                for key, mask in (("changed", changed), ("goodsChanged", good & changed),
+                                  ("falseAlarmsCleared", good & predicted & changed)):
+                    translation_check[key] = translation_check.get(key, 0) + int(mask.sum())
             if changes is not None:
                 height, width = inputs.shape[-2:]
                 defective = y[indexes].bool()
@@ -175,11 +193,17 @@ def fit_scores(images, y, fit, evaluation, model_name, seed, region_effects=None
                     masked_scores = classify(masked).sigmoid()
                     distance = (masked_scores - original).abs()
                     changes[row, col] += distance.sum().item()
+                    if error_mask_counts is not None:
+                        before, after = original >= threshold, masked_scores >= threshold
+                        flips[0, row*4+col] += int((~defective & before & ~after).sum())
+                        flips[1, row*4+col] += int((defective & ~before & after).sum())
                     if defect_keys:
                         for key, score in zip(defect_keys, masked_scores[defective].tolist()):
                             defect_regions.setdefault(key, []).append(score)
     if region_effects is not None:
         region_effects.extend((changes / len(evaluation)).tolist())
+    if error_mask_counts is not None:
+        error_mask_counts.update(fpToGood=flips[0].tolist(), fnToFail=flips[1].tolist())
     return np.concatenate(scores)
 
 
@@ -232,13 +256,15 @@ def run(dataset, output):
                 raise ValueError("검증 점수에 누락 또는 무한값이 있습니다.")
             threshold = choose_threshold(labels[train], oof)
             ap = float(average_precision_score(labels[train], oof))
-            effects, masked_defects = [], {}
+            effects, masked_defects, flips, translated = [], {}, {}, {}
             scores = fit_scores(images, target, train, test, name, SEED, region_effects=effects,
-                                defect_regions=masked_defects)
+                                defect_regions=masked_defects, error_mask_counts=flips, threshold=threshold,
+                                translation_check=translated)
             pred = (scores >= threshold).astype(int)
             runs.append({"split": split, "model": name, "ap": ap, "threshold": threshold,
                          "ids": table.index[test].tolist(), "truth": labels[test].tolist(),
-                         "scores": scores.tolist(), "pred": pred.tolist(), "regionEffects": effects,
+                         "scores": scores.tolist(), "pred": pred.tolist(), "regionEffects": effects, "errorMaskCounts": flips,
+                         "translationCheck": translated,
                          "defectRegionScores": {table.index[k]: v for k, v in masked_defects.items()}})
             print(f"{split} {name}: AP(val)={ap:.3f} TP={int((pred*labels[test]).sum())}"
                   f" FP={int((pred*(1-labels[test])).sum())}", flush=True)
