@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.tmp
+checks/
+발표용_오프라인.html

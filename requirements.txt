@@ -1,0 +1,7 @@
+numpy==2.5.5
+pandas==3.1.1
+scikit-learn==1.9.1
+scipy==1.18.1
+torch==2.15.0
+Pillow==12.3.0
+threadpoolctl>=3.1

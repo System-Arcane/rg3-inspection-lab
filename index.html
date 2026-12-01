@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101f33">
+  <title>RG3 외관검사 | AI응용제조</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="data/sensor.js"></script>
+  <script defer src="data/vision.js"></script>
+  <script defer src="inference.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topinner">
+      <a class="wordmark" href="#compare" aria-label="RG3 검사실 성능 비교"><i class="mark" aria-hidden="true"><b></b><b></b><b></b></i> RG3 <span>검사실</span></a>
+      <nav aria-label="분석 화면"><button type="button" data-view="compare" aria-current="page">성능 비교</button><button type="button" data-view="simulate">센서 예측</button></nav>
+      <span class="course">AI응용제조 <i aria-hidden="true"></i> 팀프로젝트</span>
+    </div>
+  </header>
+  <main class="frame">
+    <section class="mast" aria-labelledby="page-title">
+      <div class="mastcopy"><div class="subtitle"><span class="dot"></span> RG3 RH <span class="slash">/</span> 앞유리 우측 사이드 몰딩</div><h1 id="page-title">공정·외관 모델 성능 비교</h1><p id="page-description">같은 제품에서 공정 센서와 외관 이미지가 검출한 불량을 대조합니다.</p></div>
+      <figure class="mastphoto"><img id="hero-image" alt="RG3 우측 사이드 몰딩 가상 검사 이미지" hidden><span class="cross c1"></span><span class="cross c2"></span><span class="cross c3"></span><span class="cross c4"></span><figcaption>가상 검사 이미지</figcaption></figure>
+    </section>
+    <div id="load-status" role="status" class="status">실험 결과를 불러오는 중입니다.</div>
+    <div id="workspace" hidden>
+      <section class="controls" aria-label="실험 조건 선택">
+        <label>결측치 처리법<select id="imputer" data-testid="imputer"></select></label>
+        <label>추출 방식<select id="split" data-testid="split"></select></label>
+        <label>센서 모델<select id="sensor-model" data-testid="sensor-model"></select></label>
+        <label id="image-model-field">이미지 모델<select id="vision-model" data-testid="vision-model"></select></label>
+      </section>
+      <div id="compare-page">
+        <section class="summary" aria-label="선택한 시험 제품의 성능">
+          <div class="summary-lead"><span class="eyeline">시험 제품</span><div><strong id="tested-n">—</strong><span>개</span></div><small id="test-classes"></small></div>
+          <div><span class="eyeline">센서 불량 검출</span><div><strong id="sensor-tp">—</strong><span class="bad-den"></span></div><small id="sensor-fp"></small></div>
+          <div><span class="eyeline">이미지 불량 검출</span><div><strong id="vision-tp">—</strong><span class="bad-den"></span></div><small id="vision-fp"></small></div>
+          <div><span class="eyeline">두 모델이 함께 검출</span><div><strong id="both-tp">—</strong><span class="bad-den"></span></div><small>동일 제품 ID 기준</small></div>
+        </section>
+        <div class="section-head"><div><h2>모델별 성능</h2><p>셀을 선택해 해당 조합의 시험 결과를 확인하세요.</p></div><div class="matrix-actions"><button type="button" id="select-best" class="soft-btn">검증 AP 최고 조합</button><label class="inline-choice">평가 지표<select id="metric" data-testid="metric"></select></label></div></div>
+        <div class="matrix-grid">
+          <section class="panel"><div class="panel-top"><h3><span class="legend-dot sensor"></span>센서 모델</h3><span id="matrix-split"></span></div><div id="sensor-matrix"></div></section>
+          <section class="panel"><div class="panel-top"><h3><span class="legend-dot vision"></span>이미지 모델</h3><span>MLP · 2D CNN</span></div><div id="vision-matrix"></div><p id="cv-note" class="panel-note"></p></section>
+        </div>
+        <div class="section-head"><div><h2>동일 제품의 검출 결과</h2><p id="result-sentence"></p></div></div>
+        <div id="paired-bars" class="paired-bars" aria-label="실제 불량 제품의 모델별 검출 수"></div>
+        <div class="confusion-grid">
+          <section class="panel confusion"><h3>센서 모델 혼동행렬</h3><div id="sensor-conf"></div></section>
+          <section class="panel confusion"><h3>이미지 모델 혼동행렬</h3><div id="vision-conf"></div></section>
+          <section class="panel confusion paired"><h3>실제 불량의 교차 검출</h3><div id="paired-conf"></div></section>
+        </div>
+        <div class="section-head case-heading"><div><h2>제품별 판정</h2><p>혼동행렬의 칸을 누르면 해당 제품만 표시됩니다.</p></div><button class="soft-btn" id="show-all" type="button">전체 제품 보기</button></div>
+        <section id="cases" class="cases panel" aria-label="제품별 시험 결과 확인">
+          <div class="case-controls"><div class="case-chip" id="case-filter"></div><label>제품 선택<select id="case-id" data-testid="case-id"></select></label><div class="paging"><button type="button" id="case-prev" aria-label="이전 제품">←</button><button type="button" id="case-next" aria-label="다음 제품">→</button></div></div>
+          <div id="case-detail"></div>
+        </section>
+      </div>
+      <div id="simulate-page" hidden>
+        <section class="simulation-grid">
+          <div class="sim-input panel">
+            <div class="panel-top"><h2>센서 입력</h2><span>24개 측정값</span></div>
+            <div class="example-controls"><label>시험 제품<select id="sample-id" data-testid="sample-id"></select></label><button id="load-sample" type="button" class="soft-btn">시험 제품 불러오기</button></div>
+            <p class="sim-hint">바를 움직이면 선택한 모델의 판정이 갱신됩니다.</p>
+            <div id="sliders" data-testid="sliders"></div>
+          </div>
+          <aside class="sim-output">
+            <div class="predict-card" id="prediction-card" aria-live="polite"><div class="eyeline">센서 모델 예측</div><h2 id="live-state"></h2><div id="live-model" class="model-line"></div><div class="gauge-wrap"><div class="gauge"><i id="live-fill"></i><b id="threshold-mark"></b></div><div class="gauge-values"><span>0</span><span>불량 점수</span><span>1</span></div></div><div class="reading"><span>불량 점수</span><strong id="live-score"></strong></div><div class="reading"><span>판정 기준</span><strong id="live-threshold"></strong></div></div>
+            <div class="truth-card panel"><h3>실제 외관검사</h3><p id="sample-status"></p><button type="button" id="reveal" class="primary-btn">실제 검사 결과 보기</button><div id="sample-truth" hidden></div></div>
+          </aside>
+        </section>
+      </div>
+    </div>
+    <noscript><p>브라우저의 JavaScript를 켜면 실험 결과를 확인할 수 있습니다.</p></noscript>
+    <footer><strong>RG3 검사실</strong><span>검사 기록과 제품 ID를 연결한 교육용 합성 이미지</span><a id="python-download" href="rg3_experiment.py" download>실험 Python 다운로드 ↓</a></footer>
+  </main>
+</body></html>

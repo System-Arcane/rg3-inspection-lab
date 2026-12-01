@@ -1,0 +1,165 @@
+"""RG3 우측 몰딩 양불 분류 실험과 발표용 대시보드 생성.
+
+python build_dashboard.py --dataset "팀프로젝트 자료" --output "발표사이트"
+python build_dashboard.py --offline-only --output .
+"""
+import argparse
+import base64
+import html
+import json
+import mimetypes
+import re
+import shutil
+import subprocess
+import sys
+from functools import lru_cache
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+OFFLINE = "발표용_오프라인.html"
+
+
+def ensure_split_manifest(dataset):
+    """df3에서 세 분할을 재현한다. 기존 분할표가 있으면 제품별 배정을 검증한다."""
+    from math import ceil
+    import numpy as np
+    import pandas as pd
+    from sklearn.model_selection import train_test_split
+
+    source = dataset / "labeled_data_v4_261129_RG3_RH_df3.csv"
+    frame = pd.read_csv(source, usecols=["_id", "TimeStamp", "image_path", "PassOrFail"])
+    if not frame._id.is_unique or not frame.PassOrFail.isin(["Y", "N"]).all():
+        raise ValueError("제품 ID와 합불 라벨을 확인하세요.")
+    count = len(frame)
+    n_test = ceil(count * 0.30)
+    seed = 1234
+    _, simple = train_test_split(frame.index, test_size=n_test, random_state=seed)
+    _, stratified = train_test_split(frame.index, test_size=n_test, random_state=seed, stratify=frame.PassOrFail)
+    ordered = frame.assign(TimeStamp=pd.to_datetime(frame.TimeStamp, errors="raise")).sort_values(["TimeStamp", "_id"]).index
+    start = np.random.default_rng(seed).integers(count)
+    systematic = ordered.take((np.arange(n_test) * count + start) // n_test)
+    columns = {"단순임의추출": simple, "계통추출": systematic, "층화추출": stratified}
+    for name, indices in columns.items():
+        frame[name] = np.where(frame.index.isin(indices), "test", "train")
+    path = dataset / "RG3_RH_70대30_표본추출" / "제품ID_분할표.csv"
+    if path.exists():
+        original = pd.read_csv(path).set_index("_id")
+        reconstructed = frame.set_index("_id").loc[:, list(columns)].sort_index()
+        if not reconstructed.equals(original.loc[:, list(columns)].sort_index()):
+            raise ValueError("기존 분할표와 df3에서 재현한 분할 결과가 다릅니다.")
+    else:
+        path.parent.mkdir(exist_ok=True, parents=True)
+        frame.to_csv(path, index=False, encoding="utf-8-sig")
+    return path
+
+
+def read_dataset_script(path):
+    text = path.read_text(encoding="utf-8-sig").strip()
+    return json.loads(text.split("=", 1)[1].strip().removesuffix(";").strip())
+
+
+def validate(site):
+    sensor = read_dataset_script(site / "data" / "sensor.js")
+    vision = read_dataset_script(site / "data" / "vision.js")
+    if len(sensor["features"]) != 24:
+        raise ValueError("센서 24개가 필요합니다.")
+    imp = ("mean", "median", "tree", "linear")
+    splits = ("random", "systematic", "stratified")
+    expected_s = {(i, s, m) for i in imp for s in splits for m in ("dt", "rf", "mlp")}
+    expected_v = {(s, m) for s in splits for m in ("mlp", "cnn")}
+    got_s = [(r["imputer"], r["split"], r["model"]) for r in sensor["runs"]]
+    got_v = [(r["split"], r["model"]) for r in vision["runs"]]
+    if len(got_s) != len(expected_s) or set(got_s) != expected_s or len(got_v) != len(expected_v) or set(got_v) != expected_v:
+        raise ValueError("필요한 센서 36개 또는 이미지 6개 조합이 누락됐습니다.")
+    cohorts = {}
+    defect_count = {"random": 5, "systematic": 7, "stratified": 8}
+    for r in [*sensor["runs"], *vision["runs"]]:
+        if not (len(r["ids"]) == len(r["truth"]) == len(r["scores"]) == len(r["pred"]) == 178):
+            raise ValueError("시험 결과 개수가 맞지 않습니다.")
+        truth = dict(zip(r["ids"], r["truth"]))
+        if len(truth) != 178 or sum(truth.values()) != defect_count[r["split"]] or set(truth.values()) != {0, 1}:
+            raise ValueError("시험 제품 ID 또는 불량 수가 다릅니다.")
+        if truth != cohorts.setdefault(r["split"], truth):
+            raise ValueError("입력 방식별로 짝지어진 제품 ID·양불 판정이 다릅니다.")
+        if not all(0 <= v <= 1 for v in r["scores"]) or set(r["pred"]) - {0, 1}:
+            raise ValueError("예측 점수 또는 합불 값이 유효하지 않습니다.")
+    for cohort in cohorts.values():
+        for uid in cohort:
+            pic = site / vision["products"][uid]["image"]
+            if not pic.is_file() or len(sensor["products"][uid]) != 24:
+                raise ValueError(f"제품 데이터 또는 이미지 누락: {uid}")
+    return sensor, vision
+
+
+def offline_html(site):
+    """상대 경로 사진·JS·CSS를 내장해 네트워크 없이 열리는 HTML 한 장을 만든다."""
+    @lru_cache(maxsize=None)
+    def data_url(rel):
+        path = site / rel
+        mime = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+        return "data:" + mime + ";base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+
+    asset_pattern = re.compile(r"""(?P<q>["'])(?:\./)?(?P<path>assets/[\w./%-]+\.(?:webp|png|jpe?g|svg|woff2?))(?P=q)""", re.I)
+    def local_assets(content):
+        return asset_pattern.sub(lambda m: m["q"] + data_url(m["path"]) + m["q"], content)
+
+    page = (site / "index.html").read_text(encoding="utf-8")
+    scripts = []
+    def collect_script(match):
+        src = html.unescape(match["path"]).removeprefix("./")
+        source = (site / src).read_text(encoding="utf-8-sig")
+        source = local_assets(source).replace("</script", "<\\/script")
+        scripts.append("<script>\n" + source + "\n</script>")
+        return ""
+
+    page = re.sub(r"""<script\b[^>]*?\bsrc=["'](?P<path>[^"'?#]+)["'][^>]*>\s*</script>""", collect_script, page, flags=re.I)
+    def stylesheet(match):
+        css = (site / match["path"]).read_text(encoding="utf-8")
+        return "<style>\n" + local_assets(css) + "\n</style>"
+
+    page = re.sub(r"""<link\b[^>]*?href=["'](?P<path>[^"']+\.css)["'][^>]*>""", stylesheet, page, flags=re.I)
+    page = local_assets(page)
+    if (site / "rg3_experiment.py").is_file():
+        page = page.replace('href="rg3_experiment.py"', 'href="' + data_url("rg3_experiment.py") + '"')
+    page = page.replace("</body>", "\n".join(scripts) + "\n</body>")
+    target = site / OFFLINE
+    target.write_text(page, encoding="utf-8")
+    return target
+
+
+def copy_static_assets(source, site):
+    if source.resolve() == site.resolve():
+        return
+    for name in ("index.html", "styles.css", "app.js", "inference.js", ".nojekyll"):
+        shutil.copy2(source / name, site / name)
+    if (source / "rg3_experiment.py").is_file():
+        shutil.copy2(source / "rg3_experiment.py", site / "rg3_experiment.py")
+    asset_dir = source / "assets"
+    if asset_dir.is_dir():
+        shutil.copytree(asset_dir, site / "assets", dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("products"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--dataset", type=Path, help="df3 CSV, images, 분할표가 있는 폴더")
+    parser.add_argument("--output", type=Path, default=ROOT, help="웹사이트 출력 폴더")
+    parser.add_argument("--offline-only", action="store_true", help="기존 결과 검증 및 오프라인 HTML 생성")
+    args = parser.parse_args()
+    site = args.output.resolve()
+    if not args.offline_only and not args.dataset:
+        parser.error("전체 학습에는 --dataset 폴더를 지정하세요.")
+    site.mkdir(parents=True, exist_ok=True)
+    copy_static_assets(ROOT, site)
+    if not args.offline_only:
+        ensure_split_manifest(args.dataset.resolve())
+        for script in ("sensor_experiment.py", "vision_experiment.py"):
+            subprocess.run([sys.executable, "-X", "utf8", str(ROOT / script),
+                            "--dataset", str(args.dataset.resolve()), "--output", str(site)], check=True)
+    validate(site)
+    print("웹사이트:", site / "index.html")
+    print("오프라인:", offline_html(site))
+
+
+if __name__ == "__main__":
+    main()
