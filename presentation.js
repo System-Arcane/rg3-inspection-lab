@@ -107,6 +107,9 @@
     index=Math.max(0,Math.min(index+delta,current.length-1));fitScreen();
   }
   prev.addEventListener("click",()=>step(-1));next.addEventListener("click",()=>step(1));
+  // The confusion matrix can make this pane tall enough to require a second page.
+  // Keep the score controls the presenter just used on screen after measuring again.
+  node("#performance-page .score-section").addEventListener("click",()=>{index=1;},true);
   button.addEventListener("click",async()=>{
     if(fallback) {fallback=false;schedule();return;}
     const enter=doc.requestFullscreen||doc.webkitRequestFullscreen;

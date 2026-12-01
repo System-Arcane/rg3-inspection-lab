@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#050811">
   <title>AI 응용제조 3팀 · 사출 외관 불량 예측</title>
-  <link rel="stylesheet" href="styles.css?v=review">
+  <link rel="stylesheet" href="styles.css?v=metric-panel">
   <link rel="stylesheet" href="flow.css?v=verdict">
   <link rel="stylesheet" href="pair-map.css?v=signal">
   <link rel="stylesheet" href="line.css?v=review">
   <link rel="stylesheet" href="analysis.css?v=findings">
   <link rel="stylesheet" href="rationale.css?v=review">
-  <link rel="stylesheet" href="presentation.css?v=model-tabs">
+  <link rel="stylesheet" href="presentation.css?v=metric-panel">
   <script defer src="data/sensor.js?v=team3"></script>
   <script defer src="data/vision.js?v=team3"></script>
   <script defer src="inference.js?v=team3"></script>
@@ -23,8 +23,8 @@
   <script defer src="analysis-explain.js?v=findings"></script>
   <script defer src="analysis.js?v=model-tabs"></script>
   <script defer src="rationale.js?v=review"></script>
-  <script defer src="app.js?v=model-tabs"></script>
-  <script defer src="presentation.js?v=model-tabs"></script>
+  <script defer src="app.js?v=metric-panel"></script>
+  <script defer src="presentation.js?v=metric-panel"></script>
 </head>
 <body>
 <header class="sitehead">
@@ -43,7 +43,7 @@
   <div id="load-status" role="status" class="load-status">실험 결과를 불러오는 중입니다.</div>
   <div id="workspace" hidden>
     <header class="view-heading">
-      <div><p class="context">RG3 RH<span></span>앞유리 우측 사이드 몰딩</p><h1 id="page-title">텍스트 모델</h1></div>
+      <div><h1 id="page-title">텍스트 모델</h1></div>
       <div id="mode-tabs" class="mode-tabs" aria-label="텍스트 모델 기능">
         <button type="button" data-mode="performance" aria-pressed="true">성능 분석</button>
         <button type="button" data-mode="predict" aria-pressed="false">입력값 예측</button>
@@ -62,18 +62,37 @@
       <div id="model-flow" aria-label="입력과 모델 판정의 흐름"></div>
       <section class="score-section">
         <div class="section-head"><div><h2>모델별 성능</h2><p id="cohort"></p></div>
-          <label class="metric-select">평가 지표<select id="metric" aria-describedby="metric-definition"></select></label>
+          <div id="metric-tabs" role="tablist" aria-label="평가 지표">
+            <button type="button" id="metric-accuracy" role="tab" data-metric="accuracy" aria-selected="true" aria-controls="metric-content">정확도</button>
+            <button type="button" id="metric-precision" role="tab" data-metric="precision" aria-selected="false" tabindex="-1" aria-controls="metric-content">정밀도</button>
+            <button type="button" id="metric-recall" role="tab" data-metric="recall" aria-selected="false" tabindex="-1" aria-controls="metric-content">재현율</button>
+            <button type="button" id="metric-f1" role="tab" data-metric="f1" aria-selected="false" tabindex="-1" aria-controls="metric-content">F1 스코어</button>
+          </div>
         </div>
+        <div id="metric-content" role="tabpanel" aria-labelledby="metric-accuracy">
         <div class="metric-info"><b id="metric-name"></b><span id="metric-definition" role="status"></span></div>
         <div class="performance-detail"><div class="matrix-panel"><div id="sensor-matrix"></div><div id="vision-matrix" hidden></div></div>
-          <aside class="rank-panel">
-            <div class="rank-switch" role="group" aria-label="시험 제품 점수 그래프 선택">
-              <button type="button" id="show-pr" aria-controls="pr-view" aria-pressed="true">정밀도–재현율</button>
-              <button type="button" id="show-rank" aria-controls="rank-view" aria-pressed="false">불량 점수 순위</button>
+          <aside class="metric-detail-panel">
+            <div id="score-view-tabs" role="tablist" aria-label="평가 지표 상세 보기">
+              <button id="display-graph" type="button" role="tab" data-score-view="graph" aria-controls="metric-graph-view" aria-selected="true">정확도 그래프</button>
+              <button id="display-matrix" type="button" role="tab" data-score-view="matrix" aria-controls="metric-matrix-view" aria-selected="false" tabindex="-1">혼동행렬 · 계산식</button>
             </div>
-            <div id="pr-view"><svg id="pr-plot" viewBox="0 0 300 96" role="img" aria-label="시험 제품의 정밀도–재현율 곡선"></svg><p id="pr-key"></p></div>
-            <div id="rank-view" hidden><div class="rank-meta"><span>높음 → 낮음</span><span><i></i>실제 불량</span></div><div id="score-rank" aria-label="모델 점수가 높은 순서로 본 시험 제품"></div></div>
+            <div id="metric-graph-view" role="tabpanel" aria-labelledby="display-graph" tabindex="0">
+              <h3 id="metric-graph-title"></h3><div id="metric-bars"></div>
+            </div>
+            <div id="metric-matrix-view" role="tabpanel" aria-labelledby="display-matrix" tabindex="0" hidden>
+              <h3 id="confusion-title"></h3>
+              <table id="confusion-table" aria-labelledby="confusion-title">
+                <thead><tr><td></td><th scope="col">예측 불량</th><th scope="col">예측 양품</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">실제 불량</th><td data-outcome="tp"><strong></strong><span>불량 정답</span></td><td data-outcome="fn"><strong></strong><span>불량 오답</span></td></tr>
+                  <tr><th scope="row">실제 양품</th><td data-outcome="fp"><strong></strong><span>양품 오답</span></td><td data-outcome="tn"><strong></strong><span>양품 정답</span></td></tr>
+                </tbody>
+              </table>
+              <div id="metric-formula"><span class="formula-rule"></span><strong class="formula-substitution"></strong></div>
+            </div>
           </aside>
+        </div>
         </div>
       </section>
     </section>
@@ -118,7 +137,7 @@
     <section id="line-page" class="page-pane" hidden><div id="production-line"></div></section>
   </div>
   <noscript>이 사이트를 사용하려면 JavaScript를 켜세요.</noscript>
-  <footer><span>서울과학기술대학교 · AI 응용제조 3팀</span><a id="python-download" href="rg3_experiment.py?v=model-tabs" download="rg3_experiment.py">실험 Python 다운로드 ↓</a></footer>
+  <footer><span>서울과학기술대학교 · AI 응용제조 3팀</span><a id="python-download" href="rg3_experiment.py?v=metric-panel" download="rg3_experiment.py">실험 Python 다운로드 ↓</a></footer>
 </main>
 <dialog id="method-dialog" aria-labelledby="method-rationale-title"></dialog>
 </body></html>

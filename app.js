@@ -9,11 +9,26 @@
   const imageModels = {mlp: "MLP", cnn: "CNN"};
   const titles = {text: "텍스트 모델", image: "이미지 모델", analysis: "결과 해석", line: "사출 시연"};
   const metrics = {
-    detected: ["불량 정답 수", "실제 불량 중 모델도 불량으로 예측한 제품 수입니다. 분모는 이번 시험의 실제 불량 수입니다."],
-    recall: ["재현율", "실제 불량 중 모델이 불량으로 판정한 비율입니다."],
-    precision: ["정밀도", "모델이 불량으로 판정한 제품 중 실제로 불량인 비율입니다."],
-    f1: ["F1 점수", "정밀도와 재현율의 조화평균입니다. 두 지표가 함께 높을수록 1에 가까워집니다."],
-    accuracy: ["정확도", "전체 시험 제품 중 양품과 불량을 맞힌 비율입니다. 양품이 많으면 불량을 놓쳐도 높게 나옵니다."]
+    accuracy: {
+      name: "정확도", description: "전체 시험 제품 중 양품과 불량을 맞힌 비율입니다.",
+      rule: "(불량 정답 + 양품 정답) ÷ 전체 제품", terms: ["tp", "fn", "fp", "tn"],
+      calculate: ({tp, tn}, total) => [tp + tn, total, `(${tp} + ${tn}) ÷ ${total}`]
+    },
+    precision: {
+      name: "정밀도", description: "모델이 불량으로 예측한 제품 중 실제 불량의 비율입니다.",
+      rule: "불량 정답 ÷ (불량 정답 + 양품 오답)", terms: ["tp", "fp"],
+      calculate: ({tp, fp}) => [tp, tp + fp, `${tp} ÷ (${tp} + ${fp})`]
+    },
+    recall: {
+      name: "재현율", description: "실제 불량 제품 중 모델이 불량으로 맞힌 비율입니다.",
+      rule: "불량 정답 ÷ (불량 정답 + 불량 오답)", terms: ["tp", "fn"],
+      calculate: ({tp, fn}) => [tp, tp + fn, `${tp} ÷ (${tp} + ${fn})`]
+    },
+    f1: {
+      name: "F1 스코어", description: "정밀도와 재현율의 조화평균입니다. 두 지표가 함께 높을수록 1에 가까워집니다.",
+      rule: "2 × 불량 정답 ÷ (2 × 불량 정답 + 양품 오답 + 불량 오답)", terms: ["tp", "fp", "fn"],
+      calculate: ({tp, fp, fn}) => [2 * tp, 2 * tp + fp + fn, `2 × ${tp} ÷ (2 × ${tp} + ${fp} + ${fn})`]
+    }
   };
   const candidates = {
     all: ["전체", () => true],
@@ -30,7 +45,7 @@
   const outcomeLabels = window.RG3Flow.outcomeLabels;
   const state = {
     view: "text", mode: "performance", imputer: "median", split: "random", model: "mlp",
-    image: "cnn", metric: "detected", caseFilter: "actual", caseId: null, caseOutcome: null,
+    image: "cnn", metric: "accuracy", scoreView: "graph", caseFilter: "actual", caseId: null, caseOutcome: null,
     sampleFilter: "text", sampleId: null, raw: null, edited: false, reveal: false
   };
   const countsByRun = new WeakMap();
@@ -77,15 +92,11 @@
     return c;
   }
   function metricValue(run) {
-    const {tp, fp, fn, tn} = counts(run);
-    const [n, d] = {
-      detected: [tp, tp + fn], recall: [tp, tp + fn], precision: [tp, tp + fp],
-      f1: [2 * tp, 2 * tp + fp + fn], accuracy: [tp + tn, run.ids.length]
-    }[state.metric];
-    const ratio = d ? n / d : 0;
-    const value = state.metric === "detected" ? n + " / " + d :
-      !d ? "—" : state.metric === "f1" ? ratio.toFixed(3) : (100 * ratio).toFixed(1) + "%";
-    return {value, ratio};
+    const [numerator, denominator, expression] = metrics[state.metric].calculate(counts(run), run.ids.length);
+    if (!denominator) return {value: "—", ratio: 0, calculation: expression + " → 분모가 0이어서 계산할 수 없습니다."};
+    const ratio = numerator / denominator;
+    const value = state.metric === "f1" ? ratio.toFixed(3) : (100 * ratio).toFixed(1) + "%";
+    return {value, ratio, calculation: expression + " = " + value};
   }
   function updatePairs() {
     const t = sr(), v = vr();
@@ -127,7 +138,6 @@
     $("split").value = state.split;
     $("sensor-model").value = state.model;
     $("vision-model").value = state.image;
-    $("metric").value = state.metric;
   }
   function chooseCondition() {
     conditionValues(); updatePairs();
@@ -142,44 +152,78 @@
     state.caseId = null; state.raw = null; state.sampleId = null; state.edited = false; state.reveal = false;
     renderPage();
   }
-  function drawPrecisionRecall(run) {
-    const plot = $("pr-plot");
-    const svgElement = (tag, attributes, label) => {
-      const out = document.createElementNS("http://www.w3.org/2000/svg", tag);
-      Object.entries(attributes).forEach(([key,value]) => out.setAttribute(key, value));
-      if (label != null) out.textContent = label;
-      return out;
-    };
-    const ranked = run.scores.map((value,i) => ({value, defect: run.truth[i]})).sort((a,b) => b.value-a.value);
-    const {tp, fp, fn} = counts(run), defects = tp+fn;
-    const x = recall => 33 + 258*recall, y = precision => 72 - 62*precision;
-    const prevalence = defects/ranked.length;
-    const marks = [
-      svgElement("title", {}, "판정 기준을 바꿨을 때 실제 불량을 잡은 비율(재현율)과 경보 중 실제 불량 비율(정밀도)"),
-      svgElement("path", {d:"M33 10V72H291",class:"pr-axis"}),
-      svgElement("path", {d:"M33 "+y(prevalence)+"H291",class:"pr-baseline"}),
-      svgElement("text", {x:0,y:12}, "1.0"),
-      svgElement("text", {x:10,y:74}, "0"),
-      svgElement("text", {x:33,y:91}, "0"),
-      svgElement("text", {x:270,y:91}, "1.0"),
-      svgElement("text", {x:42,y:10}, "정밀도"),
-      svgElement("text", {x:142,y:91}, "재현율")
-    ];
-    // Equal scores cross the threshold together. Each recall interval uses precision at its right endpoint.
-    let hits = 0, path = "M33 10";
-    for (let i=0; i<ranked.length;) {
-      const cutoff = ranked[i].value;
-      do { hits += ranked[i].defect; i++; } while (i<ranked.length && ranked[i].value===cutoff);
-      path += "V"+y(hits/i).toFixed(2)+"H"+x(hits/defects).toFixed(2);
+  function bindTabs(list, onSelect) {
+    const tabs = Array.from(list.querySelectorAll('[role="tab"]'));
+    for (const tab of tabs) {
+      tab.addEventListener("click", () => {
+        for (const sibling of tabs) {
+          sibling.tabIndex = sibling === tab ? 0 : -1;
+          sibling.setAttribute("aria-selected", String(sibling === tab));
+        }
+        onSelect(tab);
+      });
     }
-    marks.push(svgElement("path", {d:path,class:"pr-line"}));
-    if (tp+fp) {
-      const point=svgElement("circle", {cx:x(tp/defects),cy:y(tp/(tp+fp)),r:3.6,class:"pr-point"});
-      point.append(svgElement("title", {}, "현재 기준 · 재현율 "+(100*tp/defects).toFixed(1)+"% · 정밀도 "+(100*tp/(tp+fp)).toFixed(1)+"%"));
-      marks.push(point);
+    list.addEventListener("keydown", event => {
+      const index = tabs.indexOf(event.target);
+      if (index < 0) return;
+      const positions = {ArrowLeft: (index + tabs.length - 1) % tabs.length,
+        ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1};
+      if (!Object.hasOwn(positions, event.key)) return;
+      event.preventDefault();
+      const next = tabs[positions[event.key]];
+      next.focus();
+      next.click();
+    });
+  }
+
+  function renderScoreDetail(textMode, run) {
+    const metric = metrics[state.metric];
+    const modelNames = textMode ? textModels : imageModels;
+    const showGraph = state.scoreView === "graph";
+    $("metric-graph-view").hidden = !showGraph;
+    $("metric-matrix-view").hidden = showGraph;
+    $("display-graph").textContent = metric.name + " 그래프";
+    if (showGraph) {
+      const limit = state.metric === "f1" ? "0–1" : "0–100%";
+      $("metric-graph-title").textContent = (textMode ? imputers[state.imputer] + " 대치 · " : "") + splits[state.split] + " · " + limit;
+      const runs = textMode ? sensor.runs.filter(r => r.imputer === state.imputer && r.split === state.split)
+        : vision.runs.filter(r => r.split === state.split);
+      $("metric-bars").replaceChildren(...runs.map(item => {
+        const {value, ratio} = metricValue(item);
+        const row = element("div", "metric-bar-row");
+        row.dataset.model = item.model;
+        row.dataset.selected = String(item === run);
+        row.style.setProperty("--progress", (100 * ratio) + "%");
+        const label = element("span", "metric-bar-label", modelNames[item.model]);
+        if (item === run) label.setAttribute("aria-current", "true");
+        const track = element("span", "metric-bar-track");
+        track.setAttribute("aria-hidden", "true");
+        track.append(element("i", "metric-bar-fill"));
+        row.append(label, track, element("b", "metric-bar-value", value));
+        return row;
+      }));
+      return;
     }
-    plot.replaceChildren(...marks);
-    $("pr-key").textContent = "점선  시험 불량률 "+(100*prevalence).toFixed(1)+"%  ·  "+(tp+fp?"● 현재 판정 기준":"현재 불량 예측 0개");
+    $("confusion-title").textContent = modelNames[run.model] + " · 시험 제품 " + run.ids.length + "개";
+    const outcomes = counts(run);
+    $("confusion-table").querySelectorAll("[data-outcome]").forEach(cell => {
+      cell.querySelector("strong").textContent = outcomes[cell.dataset.outcome];
+      cell.dataset.used = String(metric.terms.includes(cell.dataset.outcome));
+    });
+    $("metric-formula").querySelector(".formula-rule").textContent = metric.name + " = " + metric.rule;
+    $("metric-formula").querySelector(".formula-substitution").textContent = metricValue(run).calculation;
+  }
+
+  function renderScores() {
+    const textMode = state.view === "text";
+    const metric = metrics[state.metric];
+    $("metric-name").textContent = metric.name;
+    $("metric-definition").textContent = metric.description;
+    $("metric-content").setAttribute("aria-labelledby", "metric-" + state.metric);
+    $("sensor-matrix").hidden = !textMode;
+    $("vision-matrix").hidden = textMode;
+    if (textMode) drawTextMatrix(); else drawImageComparison();
+    renderScoreDetail(textMode, textMode ? sr() : vr());
   }
   function renderModels() {
     const textMode = state.view === "text";
@@ -197,18 +241,7 @@
       }
     });
     $("cohort").textContent = splits[state.split] + " · 시험 " + rows.length + "개 중 불량 " + (tp + fn) + "개";
-    $("metric-name").textContent = metrics[state.metric][0];
-    $("metric-definition").textContent = metrics[state.metric][1];
-    $("sensor-matrix").hidden = !textMode; $("vision-matrix").hidden = textMode;
-    if (textMode) drawTextMatrix(); else drawImageComparison();
-    drawPrecisionRecall(run);
-    const scoreKey = textMode ? "ss" : "vs";
-    const ranked = rows.slice().sort((a, b) => b[scoreKey] - a[scoreKey]);
-    $("score-rank").replaceChildren(...ranked.map((r, i) => {
-      const mark = element("i", r.truth ? "rank-defect" : "");
-      mark.title = (i + 1) + "위 · " + displayId(r.id) + " · " + (r.truth ? "실제 불량" : "실제 양품") + " · 점수 " + score(r[scoreKey]);
-      return mark;
-    }));
+    renderScores();
   }
   function drawTextMatrix() {
     const table = element("table", "score-table");
@@ -223,7 +256,7 @@
       Object.entries(textModels).forEach(([model, name]) => {
         const run = sensor.runs.find(r => r.split === state.split && r.model === model && r.imputer === im);
         const {value, ratio} = metricValue(run);
-        const cell = button(label + " · " + name + " · " + metrics[state.metric][0] + " " + value, value, () => {
+        const cell = button(label + " · " + name + " · " + metrics[state.metric].name + " " + value, value, () => {
           selectedByAP = null; state.imputer = im; state.model = model; chooseCondition();
         }, state.imputer === im && state.model === model);
         cell.style.setProperty("--progress", (100 * ratio) + "%");
@@ -237,7 +270,7 @@
     $("vision-matrix").replaceChildren(...Object.entries(imageModels).map(([model, label]) => {
       const run = vision.runs.find(r => r.split === state.split && r.model === model);
       const {value, ratio} = metricValue(run);
-      const b = button(label + " · " + metrics[state.metric][0] + " " + value, "", () => {
+      const b = button(label + " · " + metrics[state.metric].name + " " + value, "", () => {
         selectedByAP = null; state.image = model; chooseCondition();
       }, state.image === model);
       b.className = "image-score";
@@ -450,19 +483,15 @@
     numbers = new Map(Object.keys(vision.products).sort().map((id, i) => [id, i + 1]));
     options($("imputer"), imputers); options($("split"), splits); options($("sensor-model"), textModels);
     options($("vision-model"), imageModels);
-    options($("metric"), Object.fromEntries(Object.entries(metrics).map(([key, [label]]) => [key, label])));
     [["imputer", "imputer"], ["split", "split"], ["sensor-model", "model"], ["vision-model", "image"]].forEach(([id, key]) => {
       $(id).addEventListener("change", event => {selectedByAP = null; state[key] = event.target.value; chooseCondition();});
     });
-    $("metric").addEventListener("change", e => {state.metric = e.target.value; renderModels();});
-    for (const view of ["pr","rank"]) {
-      $("show-"+view).addEventListener("click", () => {
-        for (const option of ["pr","rank"]) {
-          $(option+"-view").hidden = option !== view;
-          $("show-"+option).setAttribute("aria-pressed", String(option === view));
-        }
-      });
-    }
+    bindTabs($("metric-tabs"), tab => { state.metric = tab.dataset.metric; renderScores(); });
+    bindTabs($("score-view-tabs"), tab => {
+      state.scoreView = tab.dataset.scoreView;
+      const textMode = state.view === "text";
+      renderScoreDetail(textMode, textMode ? sr() : vr());
+    });
     $("select-best").addEventListener("click", () => {selectBest(state.view, true); chooseCondition();});
     $("case-evidence").addEventListener("toggle", () => {
       if (state.view === "analysis" && $("case-evidence").open) renderProducts();

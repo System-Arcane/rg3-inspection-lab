@@ -11,17 +11,20 @@
 .rg3-fit .frame {min-height:0}
 .rg3-fit .view-heading {padding:clamp(4px,1vh,12px) 0 5px;align-items:center}
 .rg3-fit h1 {font-size:clamp(23px,3.7vh,36px);margin:0}
-.rg3-fit .view-heading>div:first-child{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
-.rg3-fit .view-heading .context {order:1}
 .rg3-fit .mode-tabs {padding:1px}.rg3-fit .mode-tabs button {min-height:26px;padding:2px 9px}
 .rg3-fit .controls {margin-bottom:7px;gap:4px 7px}
-.rg3-fit .controls select,.rg3-fit .controls button,.rg3-fit .metric-select select {min-height:28px;padding-block:2px}
+.rg3-fit .controls select,.rg3-fit .controls button {min-height:28px;padding-block:2px}
 .rg3-fit footer {padding:6px 1px 3px;font-size:11px}
 .rg3-fit .score-section {margin-top:7px;padding:clamp(8px,1.5vh,16px) 16px}
 .rg3-fit h2 {font-size:clamp(17px,2.4vh,25px)}
-.rg3-fit .score-section .section-head>div {display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.rg3-fit .score-section .section-head>div:first-child {display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .rg3-fit .section-head p{margin-top:0}.rg3-fit .metric-info{padding:3px 8px;margin:4px 0}
-.rg3-fit .performance-detail {align-items:center;gap:18px}
+.rg3-fit .performance-detail {gap:clamp(10px,1.7vw,24px)}
+.rg3-fit .metric-detail-panel {gap:7px}
+.rg3-fit #metric-tabs button,.rg3-fit #score-view-tabs button {padding-block:4px}
+.rg3-fit #metric-graph-title,.rg3-fit #confusion-title {margin-bottom:4px}
+.rg3-fit #confusion-table td[data-outcome] {padding-block:3px}
+.rg3-fit #metric-formula {margin-top:4px;padding-top:4px}
 .rg3-fit .score-table {border-spacing:3px 2px}.rg3-fit .score-table thead th {height:17px}
 .rg3-fit .score-cell {min-height:clamp(23px,3.3vh,34px);padding-block:1px}
 .rg3-fit #vision-matrix{min-height:0;gap:4px}.rg3-fit .image-score{padding:5px 10px}
@@ -73,7 +76,7 @@
 @media(max-width:1100px){.rg3-fit #case-detail {grid-template-columns:minmax(72px,.35fr) minmax(0,1fr)}.rg3-fit .ia-main{grid-template-columns:minmax(180px,.68fr) minmax(0,1.8fr)}}
 @media(max-width:740px){
   .rg3-fit .siteinner{padding-top:5px;min-height:34px}.rg3-fit #fullscreen-toggle{top:4px}
-  .rg3-fit .mainnav a{min-height:28px;padding:3px}.rg3-fit .context{display:none}
+  .rg3-fit .mainnav a{min-height:28px;padding:3px}
   .rg3-fit .view-heading{padding:3px 0}.rg3-fit .controls{gap:3px}.rg3-fit .controls label,.rg3-fit .controls .quiet-button{font-size:10px}
   .rg3-fit .prediction-layout{display:flex}.rg3-fit .forecast{grid-template-columns:repeat(2,minmax(0,1fr))}
   .rg3-fit .ia-main {display:block}.rg3-fit .ia-answer{margin-top:4px}.rg3-fit .ia-answer p{line-height:1.45}
@@ -81,7 +84,9 @@
   .rg3-fit #sliders{grid-template-columns:repeat(2,minmax(0,1fr))}.rg3-fit .slide-paged #sliders{grid-template-columns:1fr}
   .rg3-fit .sample-selectors label{flex-direction:column;align-items:flex-start;font-size:11px}
   .rg3-fit .fl-graph{height:clamp(180px,31vh,288px)}.rg3-fit .fl-core{--orb:100px}
-  .rg3-fit .score-section .section-head>div,.rg3-fit .inputs>.section-head>div{display:block}
+  .rg3-fit .score-section .section-head>div:first-child,.rg3-fit .inputs>.section-head>div{display:block}
+  .rg3-fit .metric-detail-panel {padding-top:7px}
+  .rg3-fit .metric-info {line-height:1.35}
   .rg3-fit .ln-grid:has(.ln-stage[data-slide-omit]),.rg3-fit .ln-grid:has(.ln-output[data-slide-omit]){grid-template-columns:1fr}
   .rg3-fit .ln-grid:has(.ln-stage[data-slide-omit]):has(.ln-output[data-slide-omit]){display:none}
   .rg3-fit .ln-stage-head{padding-top:8px}.rg3-fit .ln-machine{height:clamp(140px,29vh,255px)}.rg3-fit .ln-grid{margin-top:3px}
@@ -121,7 +126,6 @@
  .rg3-fit #workspace {display:grid;grid-template-columns:minmax(155px,20%) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:4px 12px;align-items:start;padding-top:3px}
  .rg3-fit .view-heading,.rg3-fit #conditions,.rg3-fit #fit-pager{grid-column:1}
  .rg3-fit .view-heading{grid-row:1;display:flex;align-items:flex-start;flex-direction:column;gap:2px}
- .rg3-fit .view-heading .context{display:none}
  .rg3-fit #conditions{grid-row:2;display:flex;flex-wrap:wrap;gap:3px;margin:0}
  .rg3-fit #conditions>label{flex-basis:100%;justify-content:space-between;padding-inline:5px}
  .rg3-fit #conditions>button{margin:0;font-size:11px}.rg3-fit #conditions select{font-size:12px}
@@ -130,5 +134,9 @@
  .rg3-fit #fit-pager button{min-width:24px}.rg3-fit #fit-pager span{min-width:0;flex:1;font-size:11px}
  .rg3-fit #workspace>.page-pane{grid-column:2;grid-row:1/4}
  .rg3-fit #case-evidence{margin-top:4px}.rg3-fit #case-evidence>summary{padding-block:4px}
- .rg3-fit .score-section .section-head>div{display:block}
+ .rg3-fit .score-section .section-head>div:first-child{display:block}
+ .rg3-fit .score-table th {font-size:11px}.rg3-fit .score-table thead th:nth-child(3){width:31%}.rg3-fit .score-cell {font-size:11px}
+ .rg3-fit .metric-bar-row {font-size:12px;gap:5px}
+ .rg3-fit #metric-tabs button {padding-inline:6px}
+ .rg3-fit .metric-detail-panel {padding-left:9px}
 }
