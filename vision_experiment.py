@@ -115,7 +115,7 @@ def augment(batch, generator):
     return F.grid_sample(batch, grid, padding_mode="border", align_corners=False)
 
 
-def fit_scores(images, y, fit, evaluation, model_name, seed, region_effects=None):
+def fit_scores(images, y, fit, evaluation, model_name, seed, region_effects=None, defect_regions=None):
     if np.intersect1d(fit, evaluation).size:
         raise ValueError("학습/평가 제품 ID가 겹칩니다.")
     torch.manual_seed(seed)
@@ -150,7 +150,7 @@ def fit_scores(images, y, fit, evaluation, model_name, seed, region_effects=None
     scores = []
     # 고정된 시험 모델에서만 입력 영역을 가린 뒤 점수 변화를 측정한다.
     # 모델과 문턱 선택에는 이 값을 사용하지 않는다.
-    changes = np.zeros((3, 4)) if region_effects is not None else None
+    changes = np.zeros((3, 4)) if region_effects is not None or defect_regions is not None else None
     with torch.inference_mode():
         for indexes in evaluation.split(BATCH):
             inputs = images[indexes].float().div_(255).sub_(mean).div_(std)
@@ -160,11 +160,17 @@ def fit_scores(images, y, fit, evaluation, model_name, seed, region_effects=None
             scores.append(original.numpy())
             if changes is not None:
                 height, width = inputs.shape[-2:]
+                defective = y[indexes].bool()
+                defect_keys = indexes[defective].tolist() if defect_regions is not None else []
                 for row, col in np.ndindex(changes.shape):
                     masked = inputs.clone()
                     masked[:, :, row*height//3:(row+1)*height//3, col*width//4:(col+1)*width//4] = 0
-                    distance = (model(masked).flatten().sigmoid() - original).abs()
+                    masked_scores = model(masked).flatten().sigmoid()
+                    distance = (masked_scores - original).abs()
                     changes[row, col] += distance.sum().item()
+                    if defect_keys:
+                        for key, score in zip(defect_keys, masked_scores[defective].tolist()):
+                            defect_regions.setdefault(key, []).append(score)
     if region_effects is not None:
         region_effects.extend((changes / len(evaluation)).tolist())
     return np.concatenate(scores)
@@ -200,12 +206,14 @@ def run(dataset, output):
                 raise ValueError("검증 점수에 누락 또는 무한값이 있습니다.")
             threshold = choose_threshold(labels[train], oof)
             ap = float(average_precision_score(labels[train], oof))
-            effects = []
-            scores = fit_scores(images, target, train, test, name, SEED, region_effects=effects)
+            effects, masked_defects = [], {}
+            scores = fit_scores(images, target, train, test, name, SEED, region_effects=effects,
+                                defect_regions=masked_defects)
             pred = (scores >= threshold).astype(int)
             runs.append({"split": split, "model": name, "ap": ap, "threshold": threshold,
                          "ids": table.index[test].tolist(), "truth": labels[test].tolist(),
-                         "scores": scores.tolist(), "pred": pred.tolist(), "regionEffects": effects})
+                         "scores": scores.tolist(), "pred": pred.tolist(), "regionEffects": effects,
+                         "defectRegionScores": {table.index[k]: v for k, v in masked_defects.items()}})
             print(f"{split} {name}: AP(val)={ap:.3f} TP={int((pred*labels[test]).sum())}"
                   f" FP={int((pred*(1-labels[test])).sum())}", flush=True)
     payload = {"runs": runs, "products": products,

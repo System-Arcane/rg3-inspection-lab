@@ -36,6 +36,31 @@
       '<details data-evidence="'+key+'"><summary>'+detailLabel+'</summary><div class="ia-evidence">'+content.evidence+'</div></details></section>';
   }
 
+  function maskedPhotoEvidence(split, displayId) {
+    const runs = window.RG3_VISION.runs.filter(r => r.split === split);
+    if (!runs.every(r => r.defectRegionScores)) return "";
+    const defectIds = Object.keys(runs[0].defectRegionScores).sort();
+    const detected = (run,id) => run.pred[run.ids.indexOf(id)] === 1;
+    const id = defectIds.find(id => runs.every(r => detected(r,id)))
+      || defectIds.find(id => runs.some(r => detected(r,id))) || defectIds[0];
+    if (!id) return "";
+    const fmt = value => String(Number(value.toPrecision(4)));
+    const rows = runs.map(run => {
+      const i = run.ids.indexOf(id);
+      const scores = run.defectRegionScores[id];
+      const lowest = Math.min(...scores), cell = scores.indexOf(lowest);
+      const before = run.pred[i] ? "불량" : "양품";
+      const after = lowest >= run.threshold ? "불량" : "양품";
+      return '<tr><th scope="row">'+run.model.toUpperCase()+'</th><td>'+fmt(run.threshold)+'</td><td>'+
+        fmt(run.scores[i])+' → '+fmt(lowest)+'</td><td>'+ (Math.floor(cell/4)+1)+'행 '+(cell%4+1)+
+        '열</td><td>'+before+' → '+after+'</td></tr>';
+    });
+    return '<section data-ia-slide="사진 일부를 가린 실험"><h3>사진 일부를 가리면 같은 제품의 판정이 바뀔까?</h3>'+
+      '<p>'+displayId(id)+'의 사진을 3행 4열로 나누고, 한 번에 한 칸만 학습 사진의 평균색으로 덮었습니다. 표는 각 모델에서 불량 점수가 가장 낮아진 칸을 보여 줍니다.</p>'+
+      '<table><thead><tr><th>이미지 모델</th><th>경보 기준</th><th>원본 → 가린 점수</th><th>가린 칸</th><th>원본 → 가린 판정</th></tr></thead><tbody>'+rows.join("")+'</tbody></table>'+
+      '<p>두 모델이 모두 잡은 불량을 우선하고, 없으면 한 모델이 잡은 불량, 그다음은 실제 불량 중 제품 번호가 가장 빠른 사례를 사용했습니다. 가린 칸에는 제품과 배경이 함께 있을 수 있습니다.</p></section>';
+  }
+
   function render({sensorRun, imageRun, displayId, evidence}) {
     const root = document.getElementById("model-analysis");
     const analysis = window.RG3_ANALYSIS;
@@ -43,6 +68,7 @@
     const image = analysis.runs[["image",imageRun.split,imageRun.model].join("|")];
     const args = {sensorRun, imageRun, model, image, displayId, overview:analysis.overview, outsideIds:analysis.outsideTrainingRange[sensorRun.split]};
     const content = [window.RG3Cases.build(args), window.RG3Explain.factors(args), window.RG3Explain.limits(args)];
+    content[0].evidence += maskedPhotoEvidence(sensorRun.split,displayId);
     content[2].evidence += compareSplits(sensorRun,imageRun);
     root.innerHTML = '<div class="ia-findings">'+sections.map((section,i) => finding(section,content[i])).join("")+'</div>';
     root.querySelectorAll("details").forEach(el => {el.open = el.dataset.evidence === evidence;});

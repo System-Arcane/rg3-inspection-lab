@@ -18,10 +18,9 @@
 .rg3-fit .score-section {margin-top:7px;padding:clamp(8px,1.5vh,16px) 16px}
 .rg3-fit h2 {font-size:clamp(17px,2.4vh,25px)}
 .rg3-fit .score-section .section-head>div:first-child {display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.rg3-fit .section-head p{margin-top:0}.rg3-fit .metric-info{padding:3px 8px;margin:4px 0}
-.rg3-fit .performance-detail {gap:clamp(10px,1.7vw,24px)}
-.rg3-fit .metric-detail-panel {gap:7px}
-.rg3-fit #metric-tabs button,.rg3-fit #score-view-tabs button {padding-block:4px}
+.rg3-fit .section-head p{margin-top:0}
+.rg3-fit .performance-detail {margin-top:9px;gap:clamp(10px,1.7vw,24px)}
+.rg3-fit .metric-detail-panel {row-gap:4px}
 .rg3-fit #confusion-title {margin-bottom:4px}
 .rg3-fit #confusion-table td[data-outcome] {padding-block:3px}
 .rg3-fit #metric-formula {margin-top:4px;padding-top:4px}
@@ -80,7 +79,6 @@
   .rg3-fit .fl-graph{height:clamp(180px,31vh,288px)}.rg3-fit .fl-core{--orb:100px}
   .rg3-fit .score-section .section-head>div:first-child,.rg3-fit .inputs>.section-head>div{display:block}
   .rg3-fit .metric-detail-panel {padding-top:7px}
-  .rg3-fit .metric-info {line-height:1.35}
   .rg3-fit .ln-grid:has(.ln-stage[data-slide-omit]),.rg3-fit .ln-grid:has(.ln-output[data-slide-omit]){grid-template-columns:1fr}
   .rg3-fit .ln-grid:has(.ln-stage[data-slide-omit]):has(.ln-output[data-slide-omit]){display:none}
   .rg3-fit .ln-stage-head{padding-top:8px}.rg3-fit .ln-machine{height:clamp(140px,29vh,255px)}.rg3-fit .ln-grid{margin-top:3px}
@@ -128,8 +126,8 @@
  .rg3-fit #workspace>.page-pane{grid-column:2;grid-row:1/4}
  .rg3-fit #case-evidence{margin-top:4px}.rg3-fit #case-evidence>summary{padding-block:4px}
  .rg3-fit .score-section .section-head>div:first-child{display:block}
- .rg3-fit .score-table th {font-size:11px}.rg3-fit .score-table thead th:first-child{width:25%}.rg3-fit .score-table thead th:nth-child(3){width:31%}.rg3-fit .score-cell {font-size:11px;padding-inline:2px}
+ .rg3-fit .performance-detail {grid-template-columns:minmax(0,1.12fr) minmax(0,1.55fr)}
+ .rg3-fit .score-table th {font-size:11px}.rg3-fit .score-table thead th:first-child{width:26%}.rg3-fit .score-table thead th:nth-child(3){width:31%}.rg3-fit .score-cell {font-size:11px;padding-inline:2px}
  .rg3-fit .curve-area {height:clamp(42px,11vh,72px)}
- .rg3-fit #metric-tabs button {padding-inline:6px}
  .rg3-fit .metric-detail-panel {padding-left:9px}
 }

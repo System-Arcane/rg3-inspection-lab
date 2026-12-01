@@ -5,23 +5,23 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#050811">
   <title>AI 응용제조 3팀 · 사출 외관 불량 예측</title>
-  <link rel="stylesheet" href="styles.css?v=inspection-curve">
+  <link rel="stylesheet" href="styles.css?v=model-summary">
   <link rel="stylesheet" href="flow.css?v=inspection-curve">
   <link rel="stylesheet" href="pair-map.css?v=signal">
   <link rel="stylesheet" href="line.css?v=inspection-curve">
   <link rel="stylesheet" href="analysis.css?v=inspection-curve">
-  <link rel="stylesheet" href="presentation.css?v=inspection-curve">
+  <link rel="stylesheet" href="presentation.css?v=model-summary">
   <script defer src="data/sensor.js?v=team3"></script>
-  <script defer src="data/vision.js?v=team3"></script>
+  <script defer src="data/vision.js?v=model-summary"></script>
   <script defer src="inference.js?v=team3"></script>
   <script defer src="production.js?v=inspection-curve"></script>
   <script defer src="data/analysis.js?v=findings"></script>
   <script defer src="flow.js?v=inspection-curve"></script>
   <script defer src="pair-map.js?v=answers"></script>
-  <script defer src="analysis-cases.js?v=inspection-curve"></script>
+  <script defer src="analysis-cases.js?v=model-summary"></script>
   <script defer src="analysis-explain.js?v=findings"></script>
-  <script defer src="analysis.js?v=inspection-curve"></script>
-  <script defer src="app.js?v=inspection-curve"></script>
+  <script defer src="analysis.js?v=model-summary"></script>
+  <script defer src="app.js?v=model-summary"></script>
   <script defer src="presentation.js?v=inspection-curve"></script>
 </head>
 <body>
@@ -56,35 +56,31 @@
     <section id="performance-page" class="page-pane" aria-label="모델 성능 분석">
       <div id="model-flow" aria-label="입력과 모델 판정의 흐름"></div>
       <section class="score-section">
-        <div class="section-head"><div><h2>모델별 성능</h2><p id="cohort"></p></div>
-          <div id="metric-tabs" role="tablist" aria-label="평가 지표">
-            <button type="button" id="metric-accuracy" role="tab" data-metric="accuracy" aria-selected="true" aria-controls="metric-content">정확도</button>
-            <button type="button" id="metric-precision" role="tab" data-metric="precision" aria-selected="false" tabindex="-1" aria-controls="metric-content">정밀도</button>
-            <button type="button" id="metric-recall" role="tab" data-metric="recall" aria-selected="false" tabindex="-1" aria-controls="metric-content">재현율</button>
-            <button type="button" id="metric-f1" role="tab" data-metric="f1" aria-selected="false" tabindex="-1" aria-controls="metric-content">F1 스코어</button>
-          </div>
-        </div>
-        <div id="metric-content" role="tabpanel" aria-labelledby="metric-accuracy">
-        <div class="metric-info"><b id="metric-name"></b><span id="metric-definition" role="status"></span></div>
-        <div class="performance-detail"><div class="matrix-panel"><div id="sensor-matrix"></div><div id="vision-matrix" hidden></div></div>
-          <aside class="metric-detail-panel">
-            <div id="score-view-tabs" role="tablist" aria-label="평가 지표 상세 보기">
-              <button id="display-graph" type="button" role="tab" data-score-view="graph" aria-controls="metric-graph-view" aria-selected="true">정확도 그래프</button>
-              <button id="display-matrix" type="button" role="tab" data-score-view="matrix" aria-controls="metric-matrix-view" aria-selected="false" tabindex="-1">혼동행렬 · 계산식</button>
+        <div class="section-head"><div><h2>모델별 성능</h2><p id="cohort"></p></div></div>
+        <div class="performance-detail">
+          <section class="matrix-panel" aria-labelledby="model-accuracy-title">
+            <h3 id="model-accuracy-title">모델별 정확도</h3>
+            <div id="sensor-matrix"></div><div id="vision-matrix" hidden></div>
+          </section>
+          <section class="metric-detail-panel" aria-labelledby="score-model-name">
+            <div class="selected-result">
+              <h3 id="score-model-name"></h3>
+              <dl id="selected-model-summary">
+                <div><dt>결측치 처리</dt><dd id="summary-imputer"></dd></div>
+                <div><dt>추출 방식</dt><dd id="summary-split"></dd></div>
+                <div><dt>정확도</dt><dd data-result-metric="accuracy"></dd></div>
+                <div><dt>정밀도</dt><dd data-result-metric="precision"></dd></div>
+                <div><dt>재현율</dt><dd data-result-metric="recall"></dd></div>
+                <div><dt>F1 스코어</dt><dd data-result-metric="f1"></dd></div>
+              </dl>
             </div>
-            <div id="metric-graph-view" role="tabpanel" aria-labelledby="display-graph" tabindex="0">
-              <div class="curve-head">
-                <div id="metric-graph-title"><span id="curve-imputer"></span><span id="curve-split"></span></div>
-                <span id="curve-reading"></span>
-              </div>
+            <div class="score-curve">
+              <h3 id="curve-title">F1 스코어 그래프</h3>
               <div class="curve-frame">
-                <strong id="curve-y-label"></strong>
                 <div class="curve-y-ticks" aria-hidden="true"><span></span><span></span><span>0</span></div>
                 <div class="curve-area">
-                  <svg id="metric-curve" viewBox="0 0 1 100" preserveAspectRatio="none" role="img" aria-labelledby="curve-y-label curve-x-label" aria-describedby="curve-reading curve-note">
+                  <svg id="metric-curve" viewBox="0 0 1 100" preserveAspectRatio="none" role="img" aria-labelledby="curve-title curve-x-label" aria-describedby="curve-reading curve-note">
                     <path class="curve-grid" d="M0 0H1M0 50H1M0 100H1M0 0V100M.5 0V100M1 0V100"/>
-                    <rect id="curve-undefined" y="0" height="100" fill="url(#curve-hatch)"/>
-                    <defs><pattern id="curve-hatch" width=".027" height="10" patternUnits="userSpaceOnUse"><path d="M0 10L.027 0" class="curve-hatch-line"/></pattern></defs>
                     <path id="curve-line"/>
                     <path id="curve-cutoff"/>
                   </svg>
@@ -93,22 +89,22 @@
                 <div class="curve-x-ticks" aria-hidden="true"><span>0</span><span>0.5</span><span>1</span></div>
                 <span id="curve-x-label">불량 판정 기준</span>
               </div>
-              <p id="curve-note" hidden></p>
+              <p id="curve-reading"></p><p id="curve-note" hidden></p>
             </div>
-            <div id="metric-matrix-view" role="tabpanel" aria-labelledby="display-matrix" tabindex="0" hidden>
-              <h3 id="confusion-title"></h3>
-              <table id="confusion-table" aria-labelledby="confusion-title">
-                <thead><tr><td></td><th scope="col">예측 불량</th><th scope="col">예측 양품</th></tr></thead>
-                <tbody>
-                  <tr><th scope="row">실제 불량</th><td data-outcome="tp"><strong></strong><span>불량 정답</span></td><td data-outcome="fn"><strong></strong><span>불량 오답</span></td></tr>
-                  <tr><th scope="row">실제 양품</th><td data-outcome="fp"><strong></strong><span>양품 오답</span></td><td data-outcome="tn"><strong></strong><span>양품 정답</span></td></tr>
-                </tbody>
-              </table>
-              <div id="metric-formula"><span class="formula-rule"></span><strong class="formula-substitution"></strong></div>
-            </div>
-          </aside>
+            <button type="button" id="open-score-matrix" aria-haspopup="dialog" aria-controls="score-matrix-dialog">혼동행렬 · 계산식 보기</button>
+          </section>
         </div>
-        </div>
+        <dialog id="score-matrix-dialog" aria-labelledby="confusion-title">
+          <header><h3 id="confusion-title"></h3><form method="dialog"><button class="quiet-button" autofocus>닫기</button></form></header>
+          <table id="confusion-table" aria-labelledby="confusion-title">
+            <thead><tr><td></td><th scope="col">예측 불량</th><th scope="col">예측 양품</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">실제 불량</th><td data-outcome="tp"><strong></strong><span>불량 정답</span></td><td data-outcome="fn"><strong></strong><span>불량 오답</span></td></tr>
+              <tr><th scope="row">실제 양품</th><td data-outcome="fp"><strong></strong><span>양품 오답</span></td><td data-outcome="tn"><strong></strong><span>양품 정답</span></td></tr>
+            </tbody>
+          </table>
+          <dl id="metric-formula"></dl>
+        </dialog>
       </section>
     </section>
     <section id="predict-page" class="page-pane" aria-label="측정값으로 합불 예측" hidden>
@@ -153,6 +149,6 @@
     <section id="line-page" class="page-pane" hidden><div id="production-line"></div></section>
   </div>
   <noscript>이 사이트를 사용하려면 JavaScript를 켜세요.</noscript>
-  <footer><span>서울과학기술대학교 · AI 응용제조 3팀</span><a id="python-download" href="rg3_experiment.py?v=inspection-curve" download="rg3_experiment.py">실험 Python 다운로드 ↓</a></footer>
+  <footer><span>서울과학기술대학교 · AI 응용제조 3팀</span><a id="python-download" href="rg3_experiment.py?v=model-summary" download="rg3_experiment.py">실험 Python 다운로드 ↓</a></footer>
 </main>
 </body></html>

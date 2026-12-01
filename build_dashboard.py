@@ -93,6 +93,11 @@ def validate(site):
         if "imputer" not in r and (len(r["regionEffects"]) != 3 or any(
                 len(row) != 4 or not all(0 <= value <= 1 for value in row) for row in r["regionEffects"])):
             raise ValueError(f"이미지 구역별 점수 변화가 유효하지 않습니다: {key}")
+        if "defectRegionScores" in r:
+            masked = r["defectRegionScores"]
+            if set(masked) != {uid for uid, y in truth.items() if y} or any(
+                    len(scores) != 12 or not all(0 <= s <= 1 for s in scores) for scores in masked.values()):
+                raise ValueError(f"불량 제품과 12개 이미지 구역의 점수를 확인하세요: {key}")
     for split, cohort in cohorts.items():
         outside = analysis["outsideTrainingRange"][split]
         if len(outside) != len(set(outside)) or not set(outside).issubset(cohort):
