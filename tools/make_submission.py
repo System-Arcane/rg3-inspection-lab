@@ -8,15 +8,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def model_section(module, function, end):
+def model_section(module, function, end, parameters="dataset, output"):
     source = (ROOT / module).read_text(encoding="utf-8")
     code = source.split('if __name__ == "__main__":')[0].rstrip()
-    return f"def {function}(dataset, output):\n" + textwrap.indent(code + "\n" + end + "\n", "    ")
+    return f"def {function}({parameters}):\n" + textwrap.indent(code + "\n" + end + "\n", "    ")
 
 
 def build():
     ui = io.BytesIO()
-    names = ["index.html", "styles.css", "app.js", "inference.js", ".nojekyll"]
+    names = ["index.html", ".nojekyll", *(p.name for p in ROOT.glob("*.css")), *(p.name for p in ROOT.glob("*.js"))]
     assets = ROOT / "assets"
     names += [p.relative_to(ROOT).as_posix() for p in assets.rglob("*")
               if p.is_file() and p.relative_to(assets).parts[0] != "products"]
@@ -28,14 +28,15 @@ def build():
     helpers = (ROOT / "build_dashboard.py").read_text(encoding="utf-8")
     helpers = helpers[helpers.index("import argparse"):helpers.index("def copy_static_assets(")]
     pieces = [
-        '"""RG3 우측 몰딩 외관 불량 예측. 센서 36종·이미지 6종을 학습해 발표 HTML을 만든다.\n\n'
+        '"""AI 응용제조 3팀. RG3 우측 몰딩 텍스트 36조합·이미지 6조합을 학습해 발표 HTML을 만든다.\n\n'
         '실행: python rg3_experiment.py --dataset "팀프로젝트 자료" --output "발표사이트"\n'
         '필요 패키지: numpy pandas scikit-learn scipy torch Pillow threadpoolctl\n'
         '웹 화면 리소스만 파일 끝에 압축되어 있다. 두 모델의 실제 Python 학습 코드는 아래에 있다.\n"""\n',
         helpers,
         model_section("sensor_experiment.py", "train_sensor_models",
-                      "with threadpool_limits(limits=1):\n    return run(dataset, output)"),
+                      "from types import SimpleNamespace\nwith threadpool_limits(limits=1):\n    run(dataset, output)\nreturn SimpleNamespace(**locals())"),
         model_section("vision_experiment.py", "train_image_models", "return run(dataset, output)"),
+        model_section("analysis_experiment.py", "build_interpretation", "return run(dataset, output, sensor_api)", "dataset, output, sensor_api"),
         '''def main():
     import io
     import zipfile
@@ -51,8 +52,9 @@ def build():
     source, download = Path(__file__).resolve(), site / "rg3_experiment.py"
     if source != download.resolve():
         shutil.copy2(source, download)
-    train_sensor_models(dataset, site)
+    sensor_api = train_sensor_models(dataset, site)
     train_image_models(dataset, site)
+    build_interpretation(dataset, site, sensor_api)
     validate(site)
     print("사이트:", site / "index.html")
     print("오프라인 발표 파일:", offline_html(site))

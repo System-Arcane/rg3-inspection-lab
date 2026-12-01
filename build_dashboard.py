@@ -61,6 +61,7 @@ def read_dataset_script(path):
 def validate(site):
     sensor = read_dataset_script(site / "data" / "sensor.js")
     vision = read_dataset_script(site / "data" / "vision.js")
+    analysis = read_dataset_script(site / "data" / "analysis.js")
     if len(sensor["features"]) != 24:
         raise ValueError("센서 24개가 필요합니다.")
     imp = ("mean", "median", "tree", "linear")
@@ -83,6 +84,15 @@ def validate(site):
             raise ValueError("입력 방식별로 짝지어진 제품 ID·양불 판정이 다릅니다.")
         if not all(0 <= v <= 1 for v in r["scores"]) or set(r["pred"]) - {0, 1}:
             raise ValueError("예측 점수 또는 합불 값이 유효하지 않습니다.")
+        key = "|".join([r.get("imputer", "image"), r["split"], r["model"]])
+        expected = {k: 0 for k in ("tp", "fp", "fn", "tn")}
+        for y, p in zip(r["truth"], r["pred"]):
+            expected[(("tn", "fp"), ("fn", "tp"))[y][p]] += 1
+        if analysis["runs"][key]["counts"] != expected:
+            raise ValueError(f"시험 집계와 결과 해석이 다릅니다: {key}")
+        if "imputer" not in r and (len(r["regionEffects"]) != 3 or any(
+                len(row) != 4 or not all(0 <= value <= 1 for value in row) for row in r["regionEffects"])):
+            raise ValueError(f"이미지 구역별 점수 변화가 유효하지 않습니다: {key}")
     for cohort in cohorts.values():
         for uid in cohort:
             pic = site / vision["products"][uid]["image"]
@@ -130,8 +140,8 @@ def offline_html(site):
 def copy_static_assets(source, site):
     if source.resolve() == site.resolve():
         return
-    for name in ("index.html", "styles.css", "app.js", "inference.js", ".nojekyll"):
-        shutil.copy2(source / name, site / name)
+    for path in [source / "index.html", source / ".nojekyll", *source.glob("*.css"), *source.glob("*.js")]:
+        shutil.copy2(path, site / path.name)
     if (source / "rg3_experiment.py").is_file():
         shutil.copy2(source / "rg3_experiment.py", site / "rg3_experiment.py")
     asset_dir = source / "assets"
@@ -153,7 +163,7 @@ def main():
     copy_static_assets(ROOT, site)
     if not args.offline_only:
         ensure_split_manifest(args.dataset.resolve())
-        for script in ("sensor_experiment.py", "vision_experiment.py"):
+        for script in ("sensor_experiment.py", "vision_experiment.py", "analysis_experiment.py"):
             subprocess.run([sys.executable, "-X", "utf8", str(ROOT / script),
                             "--dataset", str(args.dataset.resolve()), "--output", str(site)], check=True)
     validate(site)

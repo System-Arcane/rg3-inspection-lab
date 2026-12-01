@@ -115,7 +115,7 @@ def augment(batch, generator):
     return F.grid_sample(batch, grid, padding_mode="border", align_corners=False)
 
 
-def fit_scores(images, y, fit, evaluation, model_name, seed):
+def fit_scores(images, y, fit, evaluation, model_name, seed, region_effects=None):
     if np.intersect1d(fit, evaluation).size:
         raise ValueError("학습/평가 제품 ID가 겹칩니다.")
     torch.manual_seed(seed)
@@ -148,12 +148,25 @@ def fit_scores(images, y, fit, evaluation, model_name, seed):
             optimizer.step()
     model.eval()
     scores = []
+    # 고정된 시험 모델에서만 입력 영역을 가린 뒤 점수 변화를 측정한다.
+    # 모델과 문턱 선택에는 이 값을 사용하지 않는다.
+    changes = np.zeros((3, 4)) if region_effects is not None else None
     with torch.inference_mode():
         for indexes in evaluation.split(BATCH):
             inputs = images[indexes].float().div_(255).sub_(mean).div_(std)
             if model_name == "cnn":
                 inputs = inputs.contiguous(memory_format=torch.channels_last)
-            scores.append(model(inputs).flatten().sigmoid().numpy())
+            original = model(inputs).flatten().sigmoid()
+            scores.append(original.numpy())
+            if changes is not None:
+                height, width = inputs.shape[-2:]
+                for row, col in np.ndindex(changes.shape):
+                    masked = inputs.clone()
+                    masked[:, :, row*height//3:(row+1)*height//3, col*width//4:(col+1)*width//4] = 0
+                    distance = (model(masked).flatten().sigmoid() - original).abs()
+                    changes[row, col] += distance.sum().item()
+    if region_effects is not None:
+        region_effects.extend((changes / len(evaluation)).tolist())
     return np.concatenate(scores)
 
 
@@ -187,11 +200,12 @@ def run(dataset, output):
                 raise ValueError("검증 점수에 누락 또는 무한값이 있습니다.")
             threshold = choose_threshold(labels[train], oof)
             ap = float(average_precision_score(labels[train], oof))
-            scores = fit_scores(images, target, train, test, name, SEED)
+            effects = []
+            scores = fit_scores(images, target, train, test, name, SEED, region_effects=effects)
             pred = (scores >= threshold).astype(int)
             runs.append({"split": split, "model": name, "ap": ap, "threshold": threshold,
                          "ids": table.index[test].tolist(), "truth": labels[test].tolist(),
-                         "scores": scores.tolist(), "pred": pred.tolist()})
+                         "scores": scores.tolist(), "pred": pred.tolist(), "regionEffects": effects})
             print(f"{split} {name}: AP(val)={ap:.3f} TP={int((pred*labels[test]).sum())}"
                   f" FP={int((pred*(1-labels[test])).sum())}", flush=True)
     payload = {"runs": runs, "products": products,
