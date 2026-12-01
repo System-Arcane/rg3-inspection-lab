@@ -45,8 +45,10 @@
 .rg3-fit #sliders{grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(7px,1.2vw,19px)}
 .rg3-fit .slider-group h3 {padding-bottom:2px;margin-bottom:4px;font-size:14px}.rg3-fit .slider-row{margin:clamp(3px,.62vh,8px) 0;gap:1px 2px;line-height:1.22}.rg3-fit .slider-row input{height:clamp(12px,1.9vh,18px)}
 .rg3-fit .slider-row label,.rg3-fit .slider-row output{font-size:12px}.rg3-fit .slider-row small{font-size:10px}
-.rg3-fit .ia-findings{gap:7px}.rg3-fit .ia-finding{padding:clamp(8px,1.45vh,20px) clamp(12px,1.8vw,32px)}
+.rg3-fit .ia-verdict {padding:clamp(9px,1.6vh,20px) clamp(12px,1.8vw,32px);margin-bottom:7px}
+.rg3-fit .ia-findings{gap:7px}.rg3-fit .ia-finding{padding:clamp(8px,1.35vh,18px) clamp(12px,1.8vw,32px)}
 .rg3-fit .ia-finding details{margin-top:5px}.rg3-fit .ia-evidence{margin-top:7px;padding-top:7px}
+.rg3-fit #model-analysis:has(.ia-finding details[open]) .ia-verdict {display:none}
 .rg3-fit .ia-findings:has(details[open]) .ia-finding:not(:has(details[open])){display:none}
 .rg3-fit #evaluation-overview {margin:0 0 6px}.rg3-fit .ev-cohort {padding:6px 13px}.rg3-fit .ev-match,.rg3-fit .ev-performance{padding:clamp(8px,1.8vh,22px)}
 .rg3-fit .ev-table td,.rg3-fit .ev-table th{padding-block:clamp(3px,.8vh,9px)}.rg3-fit .ev-breakdown{padding-top:9px}.rg3-fit .ev-legend{gap:3px 12px}
@@ -91,13 +93,9 @@
 .rg3-fit #case-evidence[open]::details-content {display:contents}
 .rg3-fit .slide-paged .ev-panels:has([data-slide-omit]),
 .rg3-fit .slide-paged .ln-grid:has([data-slide-omit]),
-.rg3-fit .slide-paged .ia-columns:has([data-slide-omit]),
-.rg3-fit .slide-paged .ia-proposals:has([data-slide-omit]) {grid-template-columns:1fr}
+.rg3-fit .slide-paged .ia-evidence:has([data-slide-omit]) {grid-template-columns:1fr}
 .rg3-fit .slide-paged:has(.ia-finding details[open]) .ia-answer {display:none}
-.rg3-fit .slide-paged .ia-columns:has(> :only-child[data-slide-omit]),
-.rg3-fit .slide-paged .ia-proposals:has(> :only-child[data-slide-omit]),
 .rg3-fit .ln-grid:has(.ln-stage[data-slide-omit]):has(.ln-output[data-slide-omit]) {display:none}
-.rg3-fit .slide-paged .ia-evidence :is(.ia-columns,.ia-proposals):not(:has(> :not([data-slide-omit]))) {display:none}
 @media(min-height:700px) and (min-width:950px){
   .rg3-fit .ev-cohort {padding:clamp(12px,1.8vh,24px) clamp(18px,2vw,38px)}
   .rg3-fit .ev-match,.rg3-fit .ev-performance {padding:clamp(18px,2.5vh,32px) clamp(18px,1.8vw,34px)}
@@ -107,12 +105,14 @@
   .rg3-fit .ev-explain {font-size:clamp(15px,2.1vh,22px)}
   .rg3-fit .ev-model span,.rg3-fit .ev-selected-key {font-size:clamp(11px,1.6vh,16px)}
   .rg3-fit .ev-table td,.rg3-fit .ev-table th {padding-block:clamp(9px,1.4vh,17px)}
-  .rg3-fit .ia-findings {gap:clamp(10px,1.8vh,22px)}
-  .rg3-fit .ia-finding {padding:clamp(16px,2.35vh,28px) clamp(20px,2vw,38px)}
-  .rg3-fit .ia-finding h2 {font-size:clamp(19px,2.65vh,30px)}
-  .rg3-fit .ia-answer {font-size:clamp(16px,2.3vh,24px);line-height:1.6}
-  .rg3-fit .ia-answer .ia-secondary,.rg3-fit .ia-finding summary {font-size:clamp(14px,2vh,20px)}
-  .rg3-fit .ia-finding details {margin-top:clamp(7px,1.2vh,16px)}
+  .rg3-fit .ia-verdict {margin-bottom:clamp(8px,1.3vh,16px)}
+  .rg3-fit .ia-verdict h2 {font-size:clamp(22px,3.4vh,36px)}
+  .rg3-fit .ia-findings {gap:clamp(7px,1.2vh,16px)}
+  .rg3-fit .ia-finding {padding:clamp(12px,1.8vh,24px) clamp(20px,2vw,38px)}
+  .rg3-fit .ia-finding h2 {font-size:clamp(19px,2.55vh,28px)}
+  .rg3-fit .ia-answer {font-size:clamp(16px,2.28vh,24px);line-height:1.52}
+  .rg3-fit .ia-finding summary {font-size:clamp(13px,1.8vh,17px)}
+  .rg3-fit .ia-finding details {margin-top:clamp(5px,.9vh,12px)}
 }
 @media(max-height:500px) and (orientation:landscape){
   .rg3-fit .prediction-layout:has(.inputs[data-slide-omit]) {grid-template-columns:1fr}

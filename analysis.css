@@ -1,26 +1,77 @@
-#model-analysis {color:var(--ink);--ia-violet:#c0a8ff;--ia-cyan:#75e9fb}
-.ia-findings {display:grid;gap:12px}
-.ia-finding {position:relative;padding:18px clamp(16px,2.3vw,34px);border:1px solid var(--line);border-radius:9px;background:linear-gradient(112deg,#101725,#0a111c 75%);--ia-accent:var(--ia-cyan)}
-.ia-factors {--ia-accent:var(--ia-violet)}.ia-limits {--ia-accent:#f6bf9d}
-.ia-main {display:grid;grid-template-columns:minmax(230px,.82fr) minmax(0,1.85fr);gap:clamp(18px,3.6vw,64px);align-items:baseline}
-.ia-finding h2 {font-size:clamp(17px,1.45vw,23px);font-weight:610;letter-spacing:-.047em;line-height:1.45;margin:0;word-break:keep-all}
-.ia-finding h2::before {content:"";display:inline-block;background:var(--ia-accent);height:12px;width:2px;margin-right:9px;vertical-align:baseline}
-.ia-answer {font-size:clamp(14px,1.12vw,17px);color:#dce8f6;line-height:1.6;word-break:keep-all}
-.ia-answer p{margin:0}.ia-answer strong{color:var(--ia-accent);font-weight:650}.ia-answer .ia-secondary {margin-top:5px;font-size:clamp(13px,1.04vw,15px);color:#b0c0d1}
-.ia-finding details {margin-top:11px}
-.ia-finding summary {width:fit-content;color:#b7ccdc;font-size:13px;font-weight:600;line-height:1.55;cursor:pointer}.ia-finding summary:hover{color:#fff}.ia-finding summary:focus-visible{outline:2px solid var(--ia-accent);outline-offset:3px}
-.ia-evidence {border-top:1px solid var(--line);margin-top:13px;padding-top:14px}.ia-evidence h3 {margin:0 0 14px;font-size:15px;color:var(--ink);line-height:1.45}
-.ia-evidence p,.ia-actions {color:#adbed1;font-size:14px;line-height:1.65;word-break:keep-all}.ia-evidence p{margin:10px 0 0}
-.ia-evidence table {width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.ia-evidence th,.ia-evidence td {border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
-.ia-evidence thead th{font-size:12px;font-weight:550;color:#a7bacb}.ia-evidence tbody th{font-weight:580;color:#dceaf6}.ia-evidence tbody td{color:#cbd7e7}
-.ia-columns {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;align-items:start}.ia-ranks {list-style:none;margin:0;padding:0}
-.ia-ranks li {display:grid;grid-template-columns:minmax(96px,1.1fr) minmax(20px,1fr) 63px;align-items:center;gap:12px;margin:13px 0;font-size:14px}.ia-ranks i{height:4px;background:#273147}.ia-ranks b {display:block;height:100%;background:linear-gradient(90deg,#6c648e,#bc9ff9)}.ia-ranks strong{color:#d3bdff;font:540 13px var(--mono);text-align:right}
-.ia-tiles {display:grid;grid-template-columns:repeat(4,36px);gap:3px;width:fit-content}.ia-tiles span {background:rgba(102,77,174,var(--intensity));font:500 11px/2.15 var(--mono);text-align:center;color:#f0f5fd}
-.ia-measure {border-top:1px solid var(--line);padding-top:12px}.ia-actions {margin:12px 0 0;padding-left:1.3em}.ia-actions li+li{margin-top:4px}
-.ia-proposals {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:10px 26px;margin:15px 0 10px}
-.ia-proposals h3 {color:#e4d6fa;margin:0}.ia-proposals p{margin:5px 0 0}.ia-proposals a {color:var(--ia-cyan);text-decoration:underline;text-underline-offset:3px}
-@media(max-width:700px){.ia-proposals{grid-template-columns:1fr}}
-@media(max-width:840px){.ia-main{grid-template-columns:1fr;gap:8px}.ia-finding{padding:16px 18px}.ia-findings{gap:9px}}
-@media(max-width:560px){.ia-columns{grid-template-columns:1fr;gap:16px}.ia-finding{padding:14px}.ia-answer{font-size:14px}.ia-evidence table{font-size:12px}.ia-evidence th,.ia-evidence td{padding:7px 3px}.ia-evidence thead th{font-size:11px}}
+#model-analysis {
+  --ia-rule:#2c3b50;
+  --ia-cyan:#90deea;
+  --ia-amber:#f5b997;
+  --ia-violet:#c8b9f2;
+  color:var(--ink);
+}
+.ia-verdict {
+  display:grid;grid-template-columns:minmax(200px,.72fr) minmax(0,1.9fr);
+  align-items:center;gap:clamp(16px,3vw,48px);margin:0 0 14px;
+  padding:clamp(18px,2.2vw,32px);border:1px solid #31505e;border-left:3px solid var(--ia-cyan);
+  border-radius:8px;background:linear-gradient(105deg,#112532,#101825 68%,#0d1622);
+}
+.ia-verdict h2,.ia-verdict p,.ia-finding h2,.ia-finding p,.ia-evidence h3 {margin:0}
+.ia-verdict h2 {font-size:clamp(20px,1.8vw,30px);letter-spacing:-.045em;color:#b6f0f6;line-height:1.35}
+.ia-verdict p {color:#f1f6fc;font-size:clamp(16px,1.4vw,22px);font-weight:570;line-height:1.5}
+.ia-verdict strong {color:#fff}
+.ia-verdict,.ia-finding {word-break:keep-all;overflow-wrap:anywhere}
+.ia-findings {display:grid;gap:10px}
+.ia-finding {
+  min-width:0;position:relative;padding:clamp(16px,1.6vw,26px) clamp(16px,2.2vw,32px);
+  border:1px solid var(--ia-rule);border-radius:8px;background:#0c1420;--ia-accent:var(--ia-cyan);
+}
+.ia-factors {--ia-accent:var(--ia-violet)}
+.ia-limits {--ia-accent:var(--ia-amber)}
+.ia-main {display:grid;grid-template-columns:minmax(200px,.72fr) minmax(0,1.9fr);gap:clamp(16px,3vw,48px);align-items:start}
+.ia-finding h2 {font-size:clamp(17px,1.5vw,24px);line-height:1.4;letter-spacing:-.045em;font-weight:650;color:#edf5fc}
+.ia-answer {min-width:0;color:#d6e3f0;font-size:clamp(15px,1.2vw,18px);line-height:1.55}
+.ia-answer strong {color:var(--ia-accent);font-weight:680}
+.ia-answer p+p {margin-top:5px}
+.ia-answer .ia-secondary {color:#bdd0df}
+.ia-case-summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(14px,2vw,30px)}
+.ia-case-summary > div+div {padding-left:clamp(14px,2vw,30px);border-left:1px solid var(--ia-rule)}
+.ia-case-summary > div > b {display:block;line-height:1.4;margin-bottom:5px;color:var(--ia-cyan);font-size:.86em}
+.ia-case-summary > div+div > b,.ia-case-summary > div+div strong {color:var(--ia-amber)}
+.ia-answer .ia-case-observation {margin-top:9px;padding-top:7px;border-top:1px solid var(--ia-rule);color:#b8cbdc;font-size:.91em}
+.ia-finding details {margin-top:9px}
+.ia-finding summary {width:fit-content;color:#b9cddd;font-size:13px;font-weight:600;line-height:1.6;cursor:pointer}
+.ia-finding summary::marker {color:var(--ia-accent)}
+.ia-finding summary:hover {color:#fff}
+.ia-finding summary:focus-visible {outline:2px solid var(--ia-accent);outline-offset:3px}
+.ia-evidence {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 28px;
+  border-top:1px solid var(--ia-rule);margin-top:12px;padding-top:14px;
+}
+.ia-evidence > section {min-width:0}
+.ia-evidence h3 {font-size:15px;color:var(--ia-accent);line-height:1.4;margin-bottom:6px}
+.ia-evidence p,.ia-evidence ul,.ia-evidence ol {color:#c2d2df;font-size:14px;line-height:1.55}
+.ia-evidence *+p,.ia-evidence p+p {margin-top:7px}
+.ia-evidence ul,.ia-evidence ol {padding-left:1.35em;margin:6px 0 0}
+.ia-evidence li+li {margin-top:6px}
+.ia-evidence a {color:var(--ia-cyan);text-decoration:underline;text-underline-offset:3px}
+.ia-evidence strong {color:#edf4fc}
+.ia-evidence table {width:100%;border-collapse:collapse;line-height:1.45;font-size:14px;font-variant-numeric:tabular-nums}
+.ia-evidence th,.ia-evidence td {border-bottom:1px solid #243448;text-align:left;vertical-align:top;padding:5px 7px 5px 0}
+.ia-evidence thead th {color:#a5b9cd;font-size:.87em;font-weight:580}
+.ia-evidence tbody th {font-weight:580;color:#e2edf7}
+.ia-evidence tbody td {color:#c9d8e6}
+.ia-evidence small {font-size:.88em}
+.ia-tiles {display:grid;grid-template-columns:repeat(4,minmax(32px,46px));gap:3px;width:fit-content;margin:7px 0}
+.ia-tiles span {background:rgba(114,96,176,var(--intensity));color:#f1f3fc;text-align:center;font:500 11px/2 var(--mono)}
+@media(max-width:840px) {
+  .ia-main,.ia-verdict {grid-template-columns:1fr;gap:8px}
+  .ia-finding,.ia-verdict {padding:14px 17px}
+  .ia-evidence {column-gap:16px}
+}
+@media(max-width:620px) {
+  .ia-evidence,.ia-case-summary {grid-template-columns:1fr;gap:10px}
+  .ia-case-summary > div+div {border-left:0;padding-left:0}
+  .ia-case-summary > div > b {margin-bottom:1px}
+  .ia-finding,.ia-verdict {padding:13px}
+  .ia-evidence table {font-size:12px}
+  .ia-evidence th,.ia-evidence td {padding:5px 4px 5px 0}
+  .ia-findings {gap:8px}
+}
 @media(prefers-reduced-motion:no-preference){.ia-findings{animation:pane-in .18s ease-out}}
 

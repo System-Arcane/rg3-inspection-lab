@@ -131,6 +131,14 @@
   }
   function chooseCondition() {
     conditionValues(); updatePairs();
+    if (location.protocol === "https:" || location.protocol === "http:") {
+      const url = new URL(location.href);
+      url.searchParams.set("imputer",state.imputer);
+      url.searchParams.set("split",state.split);
+      url.searchParams.set("text",state.model);
+      url.searchParams.set("image",state.image);
+      history.replaceState(history.state,"",url);
+    }
     state.caseId = null; state.raw = null; state.sampleId = null; state.edited = false; state.reveal = false;
     renderPage();
   }
@@ -413,7 +421,7 @@
         textLabel: textModels[state.model], imageLabel: imageModels[state.image], splitLabel: splits[state.split]});
       if ($("case-evidence").open) renderProducts();
     }
-    if (view === "analysis") window.RG3Analysis?.render({split: state.split, sensorRun: sr(), imageRun: vr()});
+    if (view === "analysis") window.RG3Analysis.render({sensorRun: sr(), imageRun: vr(), rows, displayId});
     window.RG3Rationale?.render({split: state.split, sensorRun: sr(), imageRun: vr(), selectedByAP});
     window.RG3Line?.setContext({active: view === "line", pipeline: pipeline(), run: sr(), split: state.split});
   }
@@ -477,6 +485,11 @@
       state.imputer = t.imputer; state.model = t.model;
     } else if (!["evaluation","products","analysis"].includes(initialView)) {
       state.image = topAP(vision.runs.filter(r => r.split === state.split)).model;
+    }
+    const requested = new URLSearchParams(location.search);
+    for (const [param,key,allowed] of [["imputer","imputer",imputers],["split","split",splits],["text","model",textModels],["image","image",imageModels]]) {
+      const value = requested.get(param);
+      if (value && Object.hasOwn(allowed,value)) state[key] = value;
     }
     conditionValues(); updatePairs();
     $("workspace").hidden = false; $("load-status").hidden = true; setRoute();

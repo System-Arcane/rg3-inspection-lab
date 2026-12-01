@@ -36,16 +36,10 @@
         return [set("실제 불량 공동 검출",get(".ev-match")),set("모델별 성능",get(".ev-performance"))];
       case "analysis-page": {
         const open=get(".ia-finding details[open]");
-        if (!open) return many(".ia-finding").map((el,i)=>set(["데이터 특성","영향 변수와 오차","한계와 개선"][i],el));
-        const content=open.querySelector(".ia-evidence");
-        const table=content.querySelector("table"), measure=content.querySelector(".ia-measure");
-        if (open.dataset.evidence==="types") return [set("불량 유형별 비교",table),set("양품과 표본 수",...content.querySelectorAll("p"))];
-        if (open.dataset.evidence==="factors") {
-          const [text,image]=content.querySelector(".ia-columns").children;
-          return [set("텍스트 변수 중요도",text),set("이미지 위치별 영향",image),set("결측에 따른 오경보",measure)];
-        }
-        const [mlp,sequence]=content.querySelector(".ia-proposals").children;
-        return [set("판정 기준 비교",table),set("측정값 MLP",mlp),set("시계열 모델",sequence),set("현장 검증",measure)];
+        if (open) return Array.from(open.querySelectorAll(".ia-evidence > [data-ia-slide]"),el=>set(el.dataset.iaSlide,el));
+        const verdict=get(".ia-verdict");
+        const findings=many(".ia-finding").map((el,i)=>set(["제품 특성","주요 변수와 오차","한계와 개선"][i],el));
+        return verdict ? [set("센서 예측 결론",verdict),...findings] : findings;
       }
       case "line-page":
         return [set("사출 라인과 제어",get(".ln-stage")),set("텍스트 모델 판정",get(".ln-output")),set("제품 측정과 기록",get(".ln-reads"),get(".ln-history-head"),get(".ln-history"),get(".ln-disclosure"),get(".ln-limit"))];
@@ -87,10 +81,14 @@
     useZoom(1);
     const pane=activePane();
     if(!enabled||!pane)return;
-    const key=pane.id+(pane.querySelector("#case-evidence")?.open?"-evidence":"")+(pane.querySelector(".ia-finding details[open]")?.dataset.evidence||"");
+    const analysisOpen=pane.querySelector(".ia-finding details[open]");
+    const key=pane.id+(pane.querySelector("#case-evidence")?.open?"-evidence":"")+(analysisOpen?.dataset.evidence||"");
     if(previousPage!==key) {
+      const returnIndex=pane.id==="analysis-page" && !analysisOpen && previousPage.startsWith("analysis-page")
+        ? Array.from(pane.querySelectorAll(".ia-finding details")).findIndex(el=>pane.id+el.dataset.evidence===previousPage)
+        : -1;
       previousPage=key;
-      index=pane.querySelector("#case-evidence[open] [data-outcome-filter]") ? 1 : 0;
+      index=returnIndex>=0 ? returnIndex+1 : pane.querySelector("#case-evidence[open] [data-outcome-filter]") ? 1 : 0;
     }
     if(fitRatio()<.887) {
       const sets=pageSets(pane);
