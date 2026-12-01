@@ -9,7 +9,7 @@
   const imageModels = {mlp: "MLP", cnn: "CNN"};
   const titles = {text: "텍스트 모델", image: "이미지 모델", evaluation: "성능 평가", analysis: "결과 해석", line: "사출 시연"};
   const metrics = {
-    detected: ["불량 검출 수", "실제 불량 중 모델이 잡은 제품 수. 분모는 이번 시험의 실제 불량 수입니다."],
+    detected: ["불량 정답 수", "실제 불량 중 모델도 불량으로 예측한 제품 수입니다. 분모는 이번 시험의 실제 불량 수입니다."],
     recall: ["재현율", "실제 불량 중 모델이 불량으로 판정한 비율입니다."],
     precision: ["정밀도", "모델이 불량으로 판정한 제품 중 실제로 불량인 비율입니다."],
     f1: ["F1 점수", "정밀도와 재현율의 조화평균입니다. 두 지표가 함께 높을수록 1에 가까워집니다."],
@@ -27,7 +27,7 @@
     pass: ["텍스트 양품 예측", row => !row.s],
     all: candidates.all
   };
-  const outcomeLabels = {tp:"불량 검출", fn:"불량 놓침", fp:"양품 오경보", tn:"양품 정답"};
+  const outcomeLabels = window.RG3Flow.outcomeLabels;
   const state = {
     view: "text", mode: "performance", imputer: "median", split: "random", model: "mlp",
     image: "cnn", metric: "detected", caseFilter: "actual", caseId: null, caseOutcome: null,

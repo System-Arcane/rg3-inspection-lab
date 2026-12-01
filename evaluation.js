@@ -9,6 +9,7 @@
   const descriptions = {
     detected: "실제 불량을 불량으로 맞힌 수",
     missed: "실제 불량을 양품으로 놓친 수",
+    goodCorrect: "실제 양품을 양품으로 맞힌 수",
     alarms: "실제 양품에 불량 경보를 낸 수",
     recall: "실제 불량 중 검출한 비율",
     precision: "불량으로 예측한 제품 중 실제 불량 비율",
@@ -39,7 +40,7 @@
     const fn = defects - tp;
     const f1Denom = 2 * tp + fp + fn;
     return {
-      detected: tp, missed: fn, alarms: fp, recall: tp / defects,
+      detected: tp, missed: fn, goodCorrect: goods-fp, alarms: fp, recall: tp / defects,
       precision: tp / (tp + fp), f1: f1Denom ? 2 * tp / f1Denom : NaN,
       accuracy: (tp + goods - fp) / (defects + goods)
     };
@@ -85,8 +86,11 @@
     panel.append(heading,result,annotation,figure);
     return panel;
   }
-  const metricNames = [
-    ["detected","불량 검출"],["missed","미검출"],["alarms","양품 오경보"],
+  const labels = window.RG3Flow.outcomeLabels;
+  const countMetrics = [
+    ["detected",labels.tp],["missed",labels.fn],["goodCorrect",labels.tn],["alarms",labels.fp]
+  ];
+  const metricNames = [...countMetrics,
     ["recall","재현율"],["precision","정밀도"],["f1","F1"],["accuracy","정확도"]
   ];
   const modelNames = {dt:"결정나무",rf:"랜덤포레스트",mlp:"MLP",cnn:"CNN"};
@@ -141,7 +145,7 @@
     });
     const modes=element("div","ev-table-modes");
     modes.setAttribute("role","group"); modes.setAttribute("aria-label","표시할 성능 지표");
-    const tabs=[["counts","검출 건수"],["rates","분류 지표"]].map(([key,name])=>{
+    const tabs=[["counts","판정 건수"],["rates","분류 지표"]].map(([key,name])=>{
       const b=element("button","",name); b.type="button"; b.dataset.evGroup=key;
       b.addEventListener("click",() => {mobileMetricGroup=key; syncMode();});
       modes.append(b); return b;
@@ -157,7 +161,7 @@
     const head=table.createTHead().insertRow();
     const name=element("th","","모델"); name.scope="col"; head.append(name);
     metricNames.forEach(([key,label], index) => {
-      const th=element("th",index<3?"ev-count-col":"ev-rate-col",label);
+      const th=element("th",index<countMetrics.length?"ev-count-col":"ev-rate-col",label);
       th.scope="col";th.title=descriptions[key];head.append(th);
     });
     const body=table.createTBody();
@@ -185,7 +189,7 @@
         plotRate(plotRow,"recall",stats.detected,defects);
         plotRate(plotRow,"falseAlarm",stats.alarms,run.truth.length-defects);
         metricNames.forEach(([key],index) => {
-          const td=tr.insertCell(), count=index<3, value=stats[key];
+          const td=tr.insertCell(), count=index<countMetrics.length, value=stats[key];
           td.className=count?"ev-count-col":"ev-rate-col";
           td.dataset.evMetric=key;
           const output=count?value+"개":key==="f1"?(Number.isFinite(value)?value.toFixed(3):"—"):percentage(value);

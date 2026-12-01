@@ -1,12 +1,7 @@
 (() => {
   "use strict";
 
-  const outcomes = {
-    tn: "맞힌 양품",
-    tp: "잡은 불량",
-    fn: "놓친 불량",
-    fp: "불량으로 잘못 본 양품"
-  };
+  const outcomes = window.RG3Flow.outcomeLabels;
   const measures = [
     {key:"Filling_Time", label:"충진 시간", unit:"초"},
     {key:"Max_Injection_Pressure", label:"최대 사출 압력", unit:" MPa"}
@@ -111,10 +106,10 @@
       grid(["불량 유형","실제 불량","텍스트 검출","이미지 검출"],reasonRows,"시험 제품의 불량 유형별 검출 수")+
       '<p>같은 시험 제품을 센서값과 사진으로 각각 판정했습니다. 표의 — 표시는 이 시험에 해당 불량이 없다는 뜻입니다.</p>');
 
-    const medianRows=Object.entries(groups).map(([key,group])=>[
-      outcomes[key],group.length+"개",...stats[key].map((s,j)=>s.n
-        ? quantity(s.median,measures[j])+(s.n<group.length?' <small>('+s.n+'개 관측)</small>':'')
-        : group.length?"측정값 없음":"—")
+    const medianRows=Object.entries(outcomes).map(([key,label])=>[
+      label,groups[key].length+"개",...stats[key].map((s,j)=>s.n
+        ? quantity(s.median,measures[j])+(s.n<groups[key].length?' <small>('+s.n+'개 관측)</small>':'')
+        : groups[key].length?"측정값 없음":"—")
     ]);
     const measurements=slide("measurements","그룹별 센서값","맞힌 제품과 틀린 제품은 센서값이 얼마나 달랐나?",
       grid(["텍스트 판정 결과","제품 수","충진 시간 중앙값","최대 사출 압력 중앙값"],medianRows,"시험 그룹별 충진 시간과 최대 사출 압력의 중앙값")+

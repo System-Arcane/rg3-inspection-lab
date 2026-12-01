@@ -2,10 +2,7 @@
   "use strict";
 
   const svgNS = "http://www.w3.org/2000/svg";
-  const outcomes = [
-    ["tp", "불량 검출"], ["fn", "불량 미검출"],
-    ["fp", "양품 오경보"], ["tn", "양품 정상 판정"]
-  ];
+  const outcomeLabels = Object.freeze({tp:"불량 정답", fn:"불량 오답", tn:"양품 정답", fp:"양품 오답"});
   const glyphs = {
     "시간":"M12 3a9 9 0 1 0 9 9M12 6v6l4 2M16 3h5v5",
     "위치·속도":"M3 17l5-6 3 3 8-10M15 4h4v4M3 20h17",
@@ -109,7 +106,7 @@
     const name=el("span","fl-core-model",modelLabel);
     const fraction=el("div","fl-fraction");
     fraction.append(el("b","",counts.tp),el("span","","/"),el("strong","",counts.tp+counts.fn));
-    sphere.append(name,fraction,el("small","","실제 불량 검출"));
+    sphere.append(name,fraction,el("small","","불량 정답 / 실제 불량"));
     wrap.append(orb(),sphere); return wrap;
   }
   function scoreTerrain(scores,labels) {
@@ -155,13 +152,13 @@
       const name=el("span","fl-io-label",label);const val=el("span","fl-in-count",count);
       row.append(circ,name,val); il.append(row);
     });
-    outcomes.forEach(([k,label])=>{
+    Object.entries(outcomeLabels).forEach(([k,label])=>{
       const b=el("button","fl-output"); b.type="button";b.dataset.flowOutcome=k;
       b.setAttribute("aria-label",label+" "+counts[k]+"개 제품 보기");
-      if(k==="tn") {
-        b.title="실제 양품 "+(counts.tn+counts.fp)+"개 중 모델이 양품으로 맞힌 제품 "+counts.tn+"개";
-        b.setAttribute("aria-description",b.title);
-      }
+      const actual=k==="tp"||k==="fn"?"불량":"양품";
+      const predicted=k==="tp"||k==="fp"?"불량":"양품";
+      b.title="실제 "+actual+" · 모델 예측 "+predicted;
+      b.setAttribute("aria-description",b.title);
       const circ=el("span","fl-symbol");circ.append(icon(k));
       const qty=el("b","fl-count",counts[k]);qty.append(el("span","fl-unit","개"));
       b.append(circ,el("span","fl-io-label",label),qty);
@@ -182,5 +179,5 @@
     panel.append(base);
     root.replaceChildren(panel);
   }
-  window.RG3Flow={render:draw};
+  window.RG3Flow={render:draw,outcomeLabels};
 })();

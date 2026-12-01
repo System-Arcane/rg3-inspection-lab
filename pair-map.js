@@ -45,7 +45,7 @@
         status.className = `pair-outcome ${side === "s" ? "pair-text-outcome" : "pair-image-outcome"} ${hit ? "" : "is-missed"}`;
         status.style.top = sideY(hit)/10+"%";
         const dot = document.createElement("i"), label = document.createElement("span"), count = document.createElement("strong");
-        label.textContent = hit ? "검출" : "미검출";
+        label.textContent = window.RG3Flow.outcomeLabels[hit ? "tp" : "fn"];
         count.textContent = products.filter(r => Boolean(r[side]) === hit).length+"개";
         status.append(dot, label, count); bed.append(status);
       }
@@ -56,7 +56,8 @@
       point.className = "pair-product";
       point.style.top = indexToY(i)/10+"%";
       point.setAttribute("aria-pressed", String(row.id === selected));
-      point.setAttribute("aria-label", productLabel(row.id)+" · 텍스트 "+(row.s?"검출":"미검출")+" · 이미지 "+(row.v?"검출":"미검출"));
+      const labels=window.RG3Flow.outcomeLabels;
+      point.setAttribute("aria-label", productLabel(row.id)+" · 텍스트 "+labels[row.s?"tp":"fn"]+" · 이미지 "+labels[row.v?"tp":"fn"]);
       point.title=point.getAttribute("aria-label");
       point.textContent = productLabel(row.id);
       point.addEventListener("mouseenter",()=>activate(row.id));
