@@ -93,7 +93,10 @@ def validate(site):
         if "imputer" not in r and (len(r["regionEffects"]) != 3 or any(
                 len(row) != 4 or not all(0 <= value <= 1 for value in row) for row in r["regionEffects"])):
             raise ValueError(f"이미지 구역별 점수 변화가 유효하지 않습니다: {key}")
-    for cohort in cohorts.values():
+    for split, cohort in cohorts.items():
+        outside = analysis["outsideTrainingRange"][split]
+        if len(outside) != len(set(outside)) or not set(outside).issubset(cohort):
+            raise ValueError(f"학습 범위를 벗어난 제품이 시험 ID와 일치하지 않습니다: {split}")
         for uid in cohort:
             pic = site / vision["products"][uid]["image"]
             if not pic.is_file() or len(sensor["products"][uid]) != 24:
@@ -141,7 +144,7 @@ def offline_html(site):
 def copy_static_assets(source, site):
     if source.resolve() == site.resolve():
         return
-    for path in [source / "index.html", source / ".nojekyll", *source.glob("*.css"), *source.glob("*.js")]:
+    for path in static_page_files(source):
         shutil.copy2(path, site / path.name)
     if (source / "rg3_experiment.py").is_file():
         shutil.copy2(source / "rg3_experiment.py", site / "rg3_experiment.py")
@@ -149,6 +152,14 @@ def copy_static_assets(source, site):
     if asset_dir.is_dir():
         shutil.copytree(asset_dir, site / "assets", dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns("products"))
+
+
+def static_page_files(source):
+    """발표 화면에서 실제로 참조하는 최상위 CSS·JS만 배포한다."""
+    index = source / "index.html"
+    paths = re.findall(r"""(?:src|href)=["']([\w.-]+\.(?:css|js))(?:\?[^"']*)?["']""",
+                       index.read_text(encoding="utf-8"))
+    return [index, source / ".nojekyll", *(source / name for name in dict.fromkeys(paths))]
 
 
 def main():

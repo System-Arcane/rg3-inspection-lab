@@ -70,19 +70,18 @@
     const alarms = goods.filter(i=>sensorRun.pred[i]).length;
     const lowestDefectScore = Math.min(...defects.map(i=>sensorRun.scores[i]));
     const unavoidable = goods.filter(i=>sensorRun.scores[i]>=lowestDefectScore).length;
-    const scope = example ? '주요 변수인 <strong>'+name+'</strong>의 측정값이 <strong>'+example[0]+' '+unit+'</strong>일 때 ' :
-      '주요 변수는 <strong>'+name+'</strong>입니다. 전체 시험 제품에서 ';
-    const detections = detected===defects.length ? '불량 '+defects.length+'개를 모두 잡았고' :
-      detected ? '불량 '+defects.length+'개 중 '+(defects.length-detected)+'개를 놓쳤고' : '불량 '+defects.length+'개를 모두 놓쳤고';
-    const diagnosis = sensorRun.threshold===0 ? '<strong>경보 기준이 0점이라 모든 양품에도 경보가 났습니다.</strong>' :
-      unavoidable ? '<strong>모델이 일부 양품에 실제 불량만큼 높은 점수를 줬습니다.</strong>' : '<strong>현재 경보 기준에서 양품과 불량을 잘못 나눴습니다.</strong>';
     const tradeoff = unavoidable ? '이 불량 '+defects.length+'개를 모두 잡으려면 같은 그룹의 양품도 최소 '+unavoidable+'개가 경보 대상이 됩니다.' :
       '이 제품들에서는 모든 불량의 점수가 모든 양품보다 높았습니다. 현재 경보 기준이 그 사이에 있는지 확인할 수 있습니다.';
-    const measurementLimit = first.key.startsWith("Barrel_Temperature")
-      ? '배럴 온도는 사출기 안에서 잰 값입니다. 수지가 금형 끝까지 찼는지는 이 온도에 직접 나타나지 않습니다.'
-      : '센서는 한 사이클의 대표값을 기록합니다. 수지가 금형 끝에 도달한 시점은 현재 입력에 없습니다.';
-    const answer='<p>'+diagnosis+' '+scope+detections+', 양품 '+goods.length+'개 중 '+alarms+'개에 경보가 났습니다.</p>'+
-      (sensorRun.threshold===0 ? '' : '<p>'+measurementLimit+'</p>');
+    const modelName = {dt:"결정나무", rf:"랜덤포레스트", mlp:"MLP"}[sensorRun.model];
+    const zeroCutoff = sensorRun.threshold===0;
+    const cause = zeroCutoff ? "모든 제품에 경보를 내는 판정 기준" :
+      unavoidable ? "일부 양품에도 실제 불량만큼 높은 점수를 부여" : "불량 점수와 맞지 않는 판정 기준";
+    const cohort = example ? name+' '+example[0]+' '+unit+' 조건에서 ' : '시험 제품 전체에서 ';
+    const alarmReason = zeroCutoff ? '불량 점수가 0점 이상이면 경보를 내도록 정해, 실제 양품 '+(model.counts.tn+model.counts.fp)+'개를 모두 불량으로 판정했습니다.' :
+      cohort+'불량 '+defects.length+'개 중 '+detected+'개, 양품 '+goods.length+'개 중 '+alarms+'개에 경보를 냈습니다.';
+    const answer='<dl class="ia-points"><div><dt>주요 변수</dt><dd><strong>'+name+' · 텍스트 '+modelName+'</strong>'+
+      '<span class="ia-why">이유 · 검증 제품끼리 이 센서값만 섞었을 때, 실제 불량에 높은 점수를 주는 능력이 가장 크게 떨어졌습니다.</span></dd></div>'+
+      '<div><dt>오차 원인</dt><dd><strong>'+cause+'</strong><span class="ia-why">이유 · '+alarmReason+'</span></dd></div></dl>';
     const extent = values=>values.length ? Math.min(...values)+'–'+Math.max(...values)+' '+unit : '기록 없음';
     const rangeRows = groups.map((values,i)=>[i?"실제 불량":"실제 양품",values.length+'개',extent(values)]);
     const ranges = slide("같은 센서값에서 나온 양품과 불량",
@@ -110,7 +109,7 @@
     return {answer,evidence:scoreEvidence+ranges+errorExamples(sensorRun,idLabel,model.missing)+importance+image};
   }
 
-  function limits({model,sensorRun}) {
+  function limits({model,sensorRun,overview,outsideIds}) {
     const current=model.counts, other=model.secondaryAdvisory, next=other.test;
     const defects=current.tp+current.fn, goods=current.tn+current.fp;
     const detected=next.tp-current.tp, alarms=next.fp-current.fp;
@@ -129,22 +128,33 @@
       outcome=current.fp===goods ? '두 경보 기준 모두 양품 '+goods+'개 전부를 불량으로 판정했습니다. 이 점수로는 검사할 제품을 골라낼 수 없었습니다.' :
         '두 경보 기준에서 판정이 같았습니다. 기준을 바꿔도 놓친 불량 '+current.fn+'개와 양품 오경보 '+current.fp+'개는 그대로였습니다.';
     }
-    const scoreLimit='이 모델 점수로 시험 불량 '+defects+'개를 모두 잡으려면 양품 최소 '+unavoidable+'개에도 경보가 납니다.';
-    const thresholdCost=(!detected && alarms>0) ? ' 기준을 더 낮췄을 때 늘어난 것은 양품 경보 '+alarms+'개뿐입니다.' : '';
-    const answer='<p><strong>한계</strong>　'+scoreLimit+thresholdCost+'</p>'+
-      '<p><strong>개선</strong>　금형 끝까지 수지가 차는 동안의 압력 변화를 추가로 학습하고, 새 생산일에도 오경보를 늘리지 않고 불량을 더 잡는지 비교합니다.</p>';
+    const outside=new Set(outsideIds);
+    const outsideFail=sensorRun.ids.filter((id,i)=>outside.has(id) && sensorRun.truth[i]).length;
+    const trainBad=overview.fail-defects, trainGood=overview.pass-goods;
+    let rangeResult='이번 시험에는 학습 범위를 벗어난 측정값이 없었습니다.';
+    if (outside.size) {
+      const result=outsideFail ? ' 중 '+(outside.size-outsideFail)+'개가 실제 양품이었습니다.' : '는 모두 양품이었습니다.';
+      rangeResult='학습 범위 밖의 시험 제품 '+outside.size+'개'+result;
+    }
+    const answer='<dl class="ia-points"><div><dt>한계</dt><dd><strong>실제 불량 사례가 적고, 처음 보는 센서값만으로 불량을 단정하기 어렵습니다.</strong>'+
+      '<span class="ia-why">이유 · 학습에 쓴 실제 제품은 양품 '+trainGood+'개, 불량 '+trainBad+'개입니다. '+rangeResult+'</span></dd></div>'+
+      '<div><dt>개선 방법</dt><dd><strong>양품만 학습하는 오토인코더를 후속 실험으로 제안합니다.</strong>'+
+      '<span class="ia-why">양품의 센서값 24개를 복원하도록 학습하고, 새 제품에서 원래 값과 복원값의 차이가 크면 검사 대상으로 표시합니다.</span></dd></div></dl>';
+    const rangeCheck=slide("학습 범위를 벗어난 제품",
+      '<p>학습 제품에서 센서별 최솟값과 최댓값을 구했습니다. 시험 제품의 실제 측정값이 한 항목이라도 이 범위를 벗어나면 제품을 한 번만 셌습니다. 빈칸을 채운 값과 SMOTE로 만든 제품은 제외했습니다.</p>'+
+      table("센서값이 학습 범위 밖인 시험 제품",["구분","실제 양품","실제 불량"],[
+        ["학습 범위 밖",outside.size-outsideFail,outsideFail],["전체 시험 제품",goods,defects]
+      ])+'<p>양불은 외관검사 기록을 기준으로 셌습니다. SMOTE로 늘린 표본은 기존 불량에서 만든 값이므로, 실제로 관찰한 불량의 종류는 늘어나지 않습니다.</p>');
+    const autoencoder=slide("오토인코더를 어떻게 검증할까?",
+      '<p><strong>학습</strong>　과거 생산일의 양품만 사용합니다. 학습 양품으로 결측 대치와 표준화를 한 뒤, 오토인코더가 24개 센서값을 압축하고 다시 복원하도록 학습합니다.</p>'+
+      '<p><strong>이상 점수</strong>　입력값과 복원값의 평균 절대 차이를 사용합니다. 검증 제품에서 허용할 양품 오경보율을 정하고, 이에 맞춰 기존 모델과 오토인코더의 경보 기준을 각각 고정합니다.</p>'+
+      '<p><strong>개선 판정</strong>　새 생산일의 같은 제품에 두 모델을 적용합니다. 양품 오경보를 늘리지 않고 실제 불량을 더 잡으면 개선입니다. 양품처럼 복원되는 불량은 놓칠 수 있어 가스·미성형·초기허용불량별로 확인합니다. <a href="https://www.tensorflow.org/tutorials/generative/autoencoder#third_example_anomaly_detection" target="_blank" rel="noopener noreferrer">정상 데이터로 이상을 탐지하는 예시</a></p>');
     const trial=slide("경보 기준만 바꿔서 해결될까?",'<p><strong>'+outcome+'</strong></p>'+
       table("텍스트 모델의 판정 기준에 따른 결과",["경보 기준","경보 점수","불량 검출","양품 오경보"],[
         ['기존 기준',score(sensorRun.threshold),current.tp+'/'+defects+'개',current.fp+'/'+goods+'개'],
         ['검증 불량 '+Math.round(100*other.targetRecall)+'% 이상 검출',score(other.threshold),next.tp+'/'+defects+'개',next.fp+'/'+goods+'개']
       ])+'<p>시험 결과를 점수순으로 다시 보니, 가장 낮은 점수를 받은 실제 불량만큼 또는 그보다 높은 점수를 받은 양품이 <strong>'+unavoidable+'개</strong>였습니다. 따라서 이 시험에서 현재 점수로 불량 '+defects+'개를 모두 잡으려면 어떤 경보 기준을 택해도 양품 최소 '+unavoidable+'개에 경보가 납니다. 표의 두 기준은 학습 자료 안에서 미리 정했습니다.</p>');
-    const plans=slide("다음 생산일에 검증할 방법",
-      '<p><strong>추가할 측정값</strong>　현재 기록은 한 제품당 시간·온도·최대 압력 등 24개입니다. 몰딩 끝단에 새 압력 센서를 두고, 충전 시작 후 끝단의 압력이 처음 오르기까지 걸린 시간과 이후 상승 속도를 제품별로 구합니다. 이 값이 미성형을 가르는 단서인지 시험합니다. <a href="https://link.springer.com/article/10.1007/s00170-023-11100-1" target="_blank" rel="noopener noreferrer">금형 내 압력과 미성형을 대조한 실험 · Araújo 외, 2023</a></p>'+
-      '<p><strong>개선 판정</strong>　실제 외관검사로 가스·미성형·초기허용불량을 표시합니다. 같은 과거 생산분으로 기존 24개 입력 모델과 압력 특성을 더한 모델을 학습하고, 검증에서 양품 오경보 허용 수준을 똑같이 정합니다. 새 생산일의 같은 제품에서 오경보가 늘지 않으면서 검출한 불량이 더 많아야 개선입니다. 이번 시험 불량은 '+defects+'개이며 비교 사진은 합성입니다.</p>');
-    const future=slide("후속 AI 모델 두 가지",
-      '<p><strong>외관 사진에서 배우는 MLP</strong>　학습 때는 실제 검사 정답과, 다른 제품 사진으로 학습한 CNN이 매긴 점수를 함께 가르칩니다. 새 제품은 센서값만 넣고 기존 MLP와 비교합니다. <a href="https://arxiv.org/abs/1511.03643" target="_blank" rel="noopener noreferrer">학습 방법 근거</a></p>'+
-      '<p><strong>사출 중 압력 변화를 보는 모델</strong>　사이클 요약값에 담기지 않은 짧은 변화를 찾도록 압력·속도를 시간순으로 추가 수집합니다. 1차원 CNN이나 LSTM이 몇 초 일찍 경보하는지 시험합니다.</p>');
-    return {answer,evidence:trial+plans+future};
+    return {answer,evidence:rangeCheck+autoencoder+trial};
   }
 
   window.RG3Explain={factors,limits};

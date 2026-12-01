@@ -5,17 +5,8 @@
   --ia-violet:#c8b9f2;
   color:var(--ink);
 }
-.ia-verdict {
-  display:grid;grid-template-columns:minmax(200px,.72fr) minmax(0,1.9fr);
-  align-items:center;gap:clamp(16px,3vw,48px);margin:0 0 14px;
-  padding:clamp(18px,2.2vw,32px);border:1px solid #31505e;border-left:3px solid var(--ia-cyan);
-  border-radius:8px;background:linear-gradient(105deg,#112532,#101825 68%,#0d1622);
-}
-.ia-verdict h2,.ia-verdict p,.ia-finding h2,.ia-finding p,.ia-evidence h3 {margin:0}
-.ia-verdict h2 {font-size:clamp(20px,1.8vw,30px);letter-spacing:-.045em;color:#b6f0f6;line-height:1.35}
-.ia-verdict p {color:#f1f6fc;font-size:clamp(16px,1.4vw,22px);font-weight:570;line-height:1.5}
-.ia-verdict strong {color:#fff}
-.ia-verdict,.ia-finding {word-break:keep-all;overflow-wrap:anywhere}
+.ia-finding h2,.ia-finding p,.ia-evidence h3,.ia-points,.ia-points dd {margin:0}
+.ia-finding {word-break:keep-all;overflow-wrap:anywhere}
 .ia-findings {display:grid;gap:10px}
 .ia-finding {
   min-width:0;position:relative;padding:clamp(16px,1.6vw,26px) clamp(16px,2.2vw,32px);
@@ -23,18 +14,21 @@
 }
 .ia-factors {--ia-accent:var(--ia-violet)}
 .ia-limits {--ia-accent:var(--ia-amber)}
-.ia-main {display:grid;grid-template-columns:minmax(200px,.72fr) minmax(0,1.9fr);gap:clamp(16px,3vw,48px);align-items:start}
-.ia-finding h2 {font-size:clamp(17px,1.5vw,24px);line-height:1.4;letter-spacing:-.045em;font-weight:650;color:#edf5fc}
+.ia-main {display:grid;grid-template-columns:minmax(180px,22%) minmax(0,1fr);gap:clamp(16px,2vw,32px);align-items:start}
+.ia-finding h2 {font-size:clamp(17px,1.5vw,24px);line-height:1.4;letter-spacing:-.045em;font-weight:650;color:#edf5fc;text-wrap:balance}
 .ia-answer {min-width:0;color:#d6e3f0;font-size:clamp(15px,1.2vw,18px);line-height:1.55}
-.ia-answer strong {color:var(--ia-accent);font-weight:680}
-.ia-answer p+p {margin-top:5px}
-.ia-answer .ia-secondary {color:#bdd0df}
-.ia-case-summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(14px,2vw,30px)}
-.ia-answer p + .ia-case-summary {margin-top:8px}
-.ia-case-summary > div+div {padding-left:clamp(14px,2vw,30px);border-left:1px solid var(--ia-rule)}
-.ia-case-summary > div > b {display:block;line-height:1.4;margin-bottom:5px;color:var(--ia-cyan);font-size:.86em}
-.ia-case-summary > div+div > b,.ia-case-summary > div+div strong {color:var(--ia-amber)}
-.ia-answer .ia-case-observation {margin-top:9px;padding-top:7px;border-top:1px solid var(--ia-rule);color:#b8cbdc;font-size:.91em}
+.ia-points {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(12px,2vw,24px)}
+.ia-points > div {min-width:0}
+.ia-points > div+div {border-left:1px solid var(--ia-rule);padding-left:clamp(12px,2vw,24px)}
+.ia-points dt {color:var(--ia-accent);font-size:.84em;font-weight:600;line-height:1.4}
+.ia-types .ia-points > div:last-child dt {color:var(--ia-amber)}
+.ia-points dd {padding-top:3px}
+.ia-points dd strong {color:#f1f6fc;line-height:1.35;font-size:1.08em;font-weight:670}
+.ia-points dd small {color:#bac9d9;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ia-why {display:block;margin-top:4px;color:#c5d6e6;line-height:1.45}
+.ia-basis {color:#b6cada;font-size:.83em;line-height:1.4}
+.ia-points + .ia-basis {margin-top:7px}
+.ia-basis + .ia-points {margin-top:7px}
 .ia-finding details {margin-top:9px}
 .ia-finding summary {width:fit-content;color:#b9cddd;font-size:13px;font-weight:600;line-height:1.6;cursor:pointer}
 .ia-finding summary::marker {color:var(--ia-accent)}
@@ -60,16 +54,21 @@
 .ia-evidence small {font-size:.88em}
 .ia-tiles {display:grid;grid-template-columns:repeat(4,minmax(32px,46px));gap:3px;width:fit-content;margin:7px 0}
 .ia-tiles span {background:rgba(114,96,176,var(--intensity));color:#f1f3fc;text-align:center;font:500 11px/2 var(--mono)}
+@media(min-width:841px) {
+  .ia-finding:not(:has(details[open])) {display:grid;grid-template-columns:minmax(180px,22%) minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:clamp(16px,2vw,32px)}
+  .ia-finding:not(:has(details[open])) .ia-main {display:contents}
+  .ia-finding:not(:has(details[open])) .ia-answer {grid-column:2;grid-row:1/3}
+  .ia-finding:not(:has(details[open])) details {grid-column:1;grid-row:2;align-self:start}
+}
 @media(max-width:840px) {
-  .ia-main,.ia-verdict {grid-template-columns:1fr;gap:8px}
-  .ia-finding,.ia-verdict {padding:14px 17px}
+  .ia-main {grid-template-columns:1fr;gap:8px}
+  .ia-finding {padding:14px 17px}
   .ia-evidence {column-gap:16px}
 }
 @media(max-width:620px) {
-  .ia-evidence,.ia-case-summary {grid-template-columns:1fr;gap:10px}
-  .ia-case-summary > div+div {border-left:0;padding-left:0}
-  .ia-case-summary > div > b {margin-bottom:1px}
-  .ia-finding,.ia-verdict {padding:13px}
+  .ia-evidence,.ia-points {grid-template-columns:1fr;gap:10px}
+  .ia-points > div+div {border-left:0;padding-left:0;border-top:1px solid var(--ia-rule);padding-top:8px}
+  .ia-finding {padding:13px}
   .ia-evidence table {font-size:12px}
   .ia-evidence th,.ia-evidence td {padding:5px 4px 5px 0}
   .ia-findings {gap:8px}

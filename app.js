@@ -7,7 +7,7 @@
   const splits = {random: "단순임의추출", systematic: "계통추출", stratified: "층화추출"};
   const textModels = {dt: "결정나무", rf: "랜덤포레스트", mlp: "MLP"};
   const imageModels = {mlp: "MLP", cnn: "CNN"};
-  const titles = {text: "텍스트 모델", image: "이미지 모델", evaluation: "성능 평가", analysis: "결과 해석", line: "사출 시연"};
+  const titles = {text: "텍스트 모델", image: "이미지 모델", analysis: "결과 해석", line: "사출 시연"};
   const metrics = {
     detected: ["불량 정답 수", "실제 불량 중 모델도 불량으로 예측한 제품 수입니다. 분모는 이번 시험의 실제 불량 수입니다."],
     recall: ["재현율", "실제 불량 중 모델이 불량으로 판정한 비율입니다."],
@@ -103,7 +103,7 @@
   const topAP = runs => runs.reduce((a,b) => a.ap >= b.ap ? a : b);
   function searchScope(view) {
     if (view === "image") return "image";
-    return ["analysis","evaluation"].includes(view) ? "pair" : "text";
+    return view === "analysis" ? "pair" : "text";
   }
   const selections = {
     text: {n:sensor.runs.length, rule:"결측치 처리법·추출 방식·텍스트 모델을 모두 바꾸어 학습 검증 AP를 비교합니다."},
@@ -193,7 +193,7 @@
         if (!Object.hasOwn(outcomeLabels, key)) return;
         state.caseOutcome = {view: textMode ? "text" : "image", key};
         state.caseId = null;
-        location.hash = "evaluation";
+        location.hash = "analysis";
       }
     });
     $("cohort").textContent = splits[state.split] + " · 시험 " + rows.length + "개 중 불량 " + (tp + fn) + "개";
@@ -389,7 +389,7 @@
   function renderPage() {
     const {view, mode} = state;
     const image = view === "image";
-    const paired = view === "analysis" || view === "evaluation";
+    const paired = view === "analysis";
     document.querySelectorAll("[data-view]").forEach(a => {
       if (a.dataset.view === view) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
@@ -411,32 +411,35 @@
     }
     $("performance-page").hidden = !(image || (view === "text" && mode === "performance"));
     $("predict-page").hidden = !(view === "text" && mode === "predict");
-    $("evaluation-page").hidden = view !== "evaluation";
     $("analysis-page").hidden = view !== "analysis";
     $("line-page").hidden = view !== "line";
     if (!$("performance-page").hidden) renderModels();
     if (!$("predict-page").hidden) renderInput();
-    if (view === "evaluation") {
-      window.RG3Evaluation.render({sensorRun: sr(), imageRun: vr(), rows,
-        textLabel: textModels[state.model], imageLabel: imageModels[state.image], splitLabel: splits[state.split]});
+    if (view === "analysis") {
+      window.RG3Analysis.render({sensorRun: sr(), imageRun: vr(), displayId});
       if ($("case-evidence").open) renderProducts();
     }
-    if (view === "analysis") window.RG3Analysis.render({sensorRun: sr(), imageRun: vr(), rows, displayId});
     window.RG3Rationale?.render({split: state.split, sensorRun: sr(), imageRun: vr(), selectedByAP});
     window.RG3Line?.setContext({active: view === "line", pipeline: pipeline(), run: sr(), split: state.split});
   }
+  function routeHash() {
+    const hash = location.hash.slice(1);
+    return hash === "evaluation" || hash === "products" ? "analysis" : hash;
+  }
   function setRoute() {
-    let hash = location.hash.slice(1);
-    if (hash === "products") {
-      hash = "evaluation";
-      history.replaceState(history.state, "", "#evaluation");
+    const previousHash = location.hash.slice(1);
+    const hash = routeHash();
+    if (hash !== previousHash) history.replaceState(history.state, "", "#" + hash);
+    if (hash !== "analysis") state.caseOutcome = null;
+    const openCases = hash === "analysis" && (Boolean(state.caseOutcome) || previousHash === "products");
+    if (openCases) {
+      document.querySelectorAll("#model-analysis details[open]").forEach(detail => { detail.open = false; });
     }
-    if (hash === "evaluation") $("case-evidence").open = Boolean(state.caseOutcome);
-    else state.caseOutcome = null;
+    $("case-evidence").open = openCases;
     state.view = Object.hasOwn(titles, hash) ? hash : "text";
     if (hash === "simulate") state.mode = "predict";
     renderPage();
-    if (state.view === "evaluation" && state.caseOutcome) {
+    if (openCases && state.caseOutcome) {
       const filter = $("case-filters").querySelector("[data-outcome-filter]");
       filter?.focus({preventScroll:true});
       filter?.scrollIntoView({block:"center"});
@@ -462,7 +465,7 @@
     }
     $("select-best").addEventListener("click", () => {selectBest(state.view, true); chooseCondition();});
     $("case-evidence").addEventListener("toggle", () => {
-      if (state.view === "evaluation" && $("case-evidence").open) renderProducts();
+      if (state.view === "analysis" && $("case-evidence").open) renderProducts();
     });
     $("case-id").addEventListener("change", e => {state.caseId = e.target.value; renderProducts();});
     $("case-prev").addEventListener("click", () => moveCase(-1)); $("case-next").addEventListener("click", () => moveCase(1));
@@ -475,15 +478,15 @@
     $("reveal").addEventListener("click", () => {state.reveal = true; drawPrediction();});
     document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => {state.mode = b.dataset.mode; renderPage();}));
     window.addEventListener("hashchange", setRoute);
-    const initialView = location.hash.slice(1);
+    const initialView = routeHash();
     if (initialView === "image") selectBest("image", false);
-    else if (["evaluation","products","analysis"].includes(initialView)) selectBest("evaluation", false);
+    else if (initialView === "analysis") selectBest("analysis", false);
     else selectBest("text", false);
     // Start with the strongest companion for this cohort until the presenter picks another one.
     if (initialView === "image") {
       const t = topAP(sensor.runs.filter(r => r.split === state.split));
       state.imputer = t.imputer; state.model = t.model;
-    } else if (!["evaluation","products","analysis"].includes(initialView)) {
+    } else if (initialView !== "analysis") {
       state.image = topAP(vision.runs.filter(r => r.split === state.split)).model;
     }
     const requested = new URLSearchParams(location.search);

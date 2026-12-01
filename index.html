@@ -9,24 +9,22 @@
   <link rel="stylesheet" href="flow.css?v=verdict">
   <link rel="stylesheet" href="pair-map.css?v=signal">
   <link rel="stylesheet" href="line.css?v=review">
-  <link rel="stylesheet" href="evaluation.css?v=review">
-  <link rel="stylesheet" href="analysis.css?v=diagnosis">
+  <link rel="stylesheet" href="analysis.css?v=findings">
   <link rel="stylesheet" href="rationale.css?v=review">
-  <link rel="stylesheet" href="presentation.css?v=cases">
+  <link rel="stylesheet" href="presentation.css?v=model-tabs">
   <script defer src="data/sensor.js?v=team3"></script>
   <script defer src="data/vision.js?v=team3"></script>
   <script defer src="inference.js?v=team3"></script>
   <script defer src="production.js?v=review"></script>
-  <script defer src="data/analysis.js?v=team3"></script>
+  <script defer src="data/analysis.js?v=findings"></script>
   <script defer src="flow.js?v=answers"></script>
   <script defer src="pair-map.js?v=answers"></script>
-  <script defer src="evaluation.js?v=answers"></script>
-  <script defer src="analysis-cases.js?v=answers"></script>
-  <script defer src="analysis-explain.js?v=diagnosis"></script>
-  <script defer src="analysis.js?v=diagnosis"></script>
+  <script defer src="analysis-cases.js?v=model-tabs"></script>
+  <script defer src="analysis-explain.js?v=findings"></script>
+  <script defer src="analysis.js?v=model-tabs"></script>
   <script defer src="rationale.js?v=review"></script>
-  <script defer src="app.js?v=answers"></script>
-  <script defer src="presentation.js?v=cases"></script>
+  <script defer src="app.js?v=model-tabs"></script>
+  <script defer src="presentation.js?v=model-tabs"></script>
 </head>
 <body>
 <header class="sitehead">
@@ -35,7 +33,6 @@
     <nav class="mainnav" aria-label="분석 화면">
       <a href="#text" data-view="text" aria-current="page">텍스트 모델</a>
       <a href="#image" data-view="image">이미지 모델</a>
-      <a href="#evaluation" data-view="evaluation">성능 평가</a>
       <a href="#analysis" data-view="analysis">결과 해석</a>
       <a href="#line" data-view="line"><i class="nav-pulse" aria-hidden="true"></i>사출 시연</a>
     </nav>
@@ -103,8 +100,8 @@
         </aside>
       </div>
     </section>
-    <section id="evaluation-page" class="page-pane" aria-label="성능 평가" hidden>
-      <div id="evaluation-overview"></div>
+    <section id="analysis-page" class="page-pane" aria-label="결과 해석" hidden>
+      <div id="model-analysis"></div>
       <details id="case-evidence">
         <summary>시험 제품별 근거 보기</summary>
         <section class="match-board">
@@ -118,11 +115,10 @@
         </div>
       </details>
     </section>
-    <section id="analysis-page" class="page-pane" hidden><div id="model-analysis"></div></section>
     <section id="line-page" class="page-pane" hidden><div id="production-line"></div></section>
   </div>
   <noscript>이 사이트를 사용하려면 JavaScript를 켜세요.</noscript>
-  <footer><span>서울과학기술대학교 · AI 응용제조 3팀</span><a id="python-download" href="rg3_experiment.py?v=answers" download="rg3_experiment.py">실험 Python 다운로드 ↓</a></footer>
+  <footer><span>서울과학기술대학교 · AI 응용제조 3팀</span><a id="python-download" href="rg3_experiment.py?v=model-tabs" download="rg3_experiment.py">실험 Python 다운로드 ↓</a></footer>
 </main>
 <dialog id="method-dialog" aria-labelledby="method-rationale-title"></dialog>
 </body></html>

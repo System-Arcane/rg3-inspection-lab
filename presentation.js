@@ -28,18 +28,13 @@
         const inputs=get(".inputs");
         return [set("양불 예측",get(".forecast")),...many(".slider-group").map(el=>set(el.querySelector("h3").textContent+" 입력",inputs,el))];
       }
-      case "evaluation-page":
+      case "analysis-page": {
         if (get("#case-evidence").open) {
           return [set("제품별 검출 비교",get(".match-board")),set("시험 제품 확인",get(".filter-group"),get(".product-browser"))];
         }
-        if (get(".ev-help[open]")) return [];
-        return [set("실제 불량 공동 검출",get(".ev-match")),set("모델별 성능",get(".ev-performance"))];
-      case "analysis-page": {
         const open=get(".ia-finding details[open]");
         if (open) return Array.from(open.querySelectorAll(".ia-evidence > [data-ia-slide]"),el=>set(el.dataset.iaSlide,el));
-        const verdict=get(".ia-verdict");
-        const findings=many(".ia-finding").map((el,i)=>set(["제품 특성","주요 변수와 오차","한계와 개선"][i],el));
-        return verdict ? [set("센서 예측 결론",verdict),...findings] : findings;
+        return many(".ia-finding").map((el,i)=>set(["모델별 성능","주요 변수와 오차","한계와 개선"][i],el));
       }
       case "line-page":
         return [set("사출 라인과 제어",get(".ln-stage")),set("텍스트 모델 판정",get(".ln-output")),set("제품 측정과 기록",get(".ln-reads"),get(".ln-history-head"),get(".ln-history"),get(".ln-disclosure"),get(".ln-limit"))];
@@ -88,7 +83,7 @@
         ? Array.from(pane.querySelectorAll(".ia-finding details")).findIndex(el=>pane.id+el.dataset.evidence===previousPage)
         : -1;
       previousPage=key;
-      index=returnIndex>=0 ? returnIndex+1 : pane.querySelector("#case-evidence[open] [data-outcome-filter]") ? 1 : 0;
+      index=returnIndex>=0 ? returnIndex : pane.querySelector("#case-evidence[open] [data-outcome-filter]") ? 1 : 0;
     }
     if(fitRatio()<.887) {
       const sets=pageSets(pane);

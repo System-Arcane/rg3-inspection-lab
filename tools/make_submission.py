@@ -1,11 +1,14 @@
 """모듈형 연구 코드를 사람이 읽을 수 있는 단일 Python 파일로 내보낸다."""
 import base64
 import io
+import sys
 import textwrap
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from build_dashboard import static_page_files
 
 
 def model_section(module, function, end, parameters="dataset, output"):
@@ -16,7 +19,7 @@ def model_section(module, function, end, parameters="dataset, output"):
 
 def build():
     ui = io.BytesIO()
-    names = ["index.html", ".nojekyll", *(p.name for p in ROOT.glob("*.css")), *(p.name for p in ROOT.glob("*.js"))]
+    names = [path.name for path in static_page_files(ROOT)]
     assets = ROOT / "assets"
     names += [p.relative_to(ROOT).as_posix() for p in assets.rglob("*")
               if p.is_file() and p.relative_to(assets).parts[0] != "products"]

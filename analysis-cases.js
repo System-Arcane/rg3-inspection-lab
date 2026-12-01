@@ -27,6 +27,53 @@
     return '<section class="ia-case-part" data-case-part="'+key+'" data-ia-slide="'+label+'"><h3>'+title+'</h3>'+contents+'</section>';
   }
 
+  function compareModels(sensorRun) {
+    const split=sensorRun.split, imputer=sensorRun.imputer;
+    const candidates=[
+      ["텍스트 결정나무",imputer,"dt"], ["텍스트 랜덤포레스트",imputer,"rf"], ["텍스트 MLP",imputer,"mlp"],
+      ["이미지 MLP","image","mlp"], ["이미지 CNN","image","cnn"]
+    ].map(([name,kind,model])=>{
+      const result=window.RG3_ANALYSIS.runs[[kind,split,model].join("|")];
+      const {tp,fp,fn,tn}=result.counts;
+      const denominator=2*tp+fp+fn;
+      return {name,tp,fp,fn,tn,reasons:result.reasons,f1:denominator ? 2*tp/denominator : 0};
+    }).sort((a,b)=>b.f1-a.f1);
+
+    function point(label,score) {
+      const tied=candidates.filter(m=>m.f1===score);
+      const m=tied[0], defects=m.tp+m.fn, goods=m.fp+m.tn;
+      let why;
+      if (!m.tp) {
+        const alarms=tied.map(r=>r.fp+"개").join(", ");
+        why="실제 불량 "+defects+"개를 하나도 잡지 못했습니다. 양품 오답은 "+(tied.length>1?"각각 ":"")+alarms+"였습니다.";
+      } else if (tied.every(r=>r.fp===goods && r.fn===0)) {
+        why="모든 제품을 불량으로 판정해 실제 불량 "+defects+"개를 모두 잡았지만, 양품 "+goods+"개에도 전부 경보를 냈습니다.";
+      } else if (tied.length===1) {
+        const types=m.reasons.filter(r=>r.detected).map(r=>escape(r.reason)+" "+r.detected+"개").join("·");
+        const peers=candidates.filter(r=>r.tp===m.tp && r.fp!==m.fp);
+        const peer=score===candidates[0].f1 ? peers.at(-1) : peers[0];
+        if (peer) {
+          why="불량 "+defects+"개 중 "+m.tp+"개를 잡았습니다. 같은 수를 잡은 "+peer.name+"의 양품 오답은 "+peer.fp+"개, 이 모델의 양품 오답은 "+m.fp+"개였습니다.";
+        } else {
+          why="실제 불량 "+defects+"개 중 "+types+"를 잡았습니다. 경보 "+(m.tp+m.fp)+"개 중 "+m.fp+"개는 양품 오답이었습니다.";
+        }
+      } else {
+        why=tied.map(r=>r.name+"의 불량 정답 "+r.tp+"/"+defects+"개, 양품 오답 "+r.fp+"개").join(" / ")+".";
+      }
+      const names=tied.map(r=>r.name).join(" · ")+(tied.length>1?" (공동)":"");
+      return '<div><dt>'+label+'</dt><dd><strong>'+names+'</strong> <small>F1 '+score.toFixed(3)+'</small>'+
+        '<span class="ia-why">이유 · '+why+'</span></dd></div>';
+    }
+    const best=candidates[0].f1, worst=candidates[candidates.length-1].f1;
+    const answer='<dl class="ia-points">'+point("성능이 우수한 모델",best)+point("성능이 낮은 모델",worst)+'</dl>'+
+      '<p class="ia-basis">비교 기준 · 같은 시험 제품 '+sensorRun.ids.length+'개의 불량 F1. 놓친 불량과 양품 오답을 함께 반영합니다.</p>';
+    const rows=candidates.map(m=>[m.name,m.tp+" / "+(m.tp+m.fn),m.fp+" / "+(m.fp+m.tn),m.f1.toFixed(3)]);
+    const evidence=slide("models","5개 모델 비교","같은 시험 제품에서 어느 모델이 앞섰나?",
+      grid(["모델","불량 정답 / 실제 불량","양품 오답 / 실제 양품","불량 F1"],rows,"같은 조건의 5개 모델 시험 결과")+
+      '<p>텍스트 모델은 같은 결측치 처리법을 사용합니다. 불량 F1은 불량 재현율과 정밀도의 조화평균입니다. 여기서는 시험 F1을 비교하며, 상단 최고 AP 버튼은 학습 데이터 내부 검증에서 모델을 고릅니다.</p>');
+    return {answer,evidence};
+  }
+
   function overlappingProfile(groups, error) {
     const profiles = new Map();
     for (const [key,rows] of Object.entries(groups)) {
@@ -87,24 +134,26 @@
     } else {
       takeaway="이번 시험에서 양품 정답률은 "+Math.round(100*goodRate)+"%, 불량 검출률은 "+Math.round(100*defectRate)+"%였습니다.";
     }
-    const defectTypes = [...reasons].filter(([,v])=>v.total>0).sort((a,b)=>a[1].text/a[1].total-b[1].text/b[1].total);
-    const typeResult=defectTypes.map(([reason,v])=>{
-      const label=escape(reason);
-      if (!v.text) return label+" "+v.total+"개 모두 놓침";
-      if (v.text===v.total) return label+" "+v.total+"개 모두 검출";
-      return label+" "+v.total+"개 중 "+v.text+"개 검출";
-    }).join(" · ");
-    const classLabel = (cls,good) => goodRate===defectRate ? cls :
-      ((good && weakDefects) || (!good && !weakDefects) ? "더 잘 맞힌 쪽 · " : "취약한 쪽 · ")+cls;
-    const goodBlock='<div><b>'+classLabel("양품",true)+'</b><p>양품 '+goods+'개 중 '+groups.tn.length+'개 통과 · '+groups.fp.length+'개 오경보</p></div>';
-    const badBlock='<div><b>'+classLabel("불량",false)+'</b><p>'+typeResult+'</p></div>';
-    const answer='<p><strong>'+takeaway+'</strong> '+detail+'</p><div class="ia-case-summary">'+
-      (weakDefects?goodBlock+badBlock:badBlock+goodBlock)+'</div>';
+    const ranked=compareModels(sensorRun);
+
+    const matches=[
+      ["두 모델 모두 맞힘", groups.tp.filter(row=>row.imageFail)],
+      ["텍스트 모델만 맞힘", groups.tp.filter(row=>!row.imageFail)],
+      ["이미지 모델만 맞힘", groups.fn.filter(row=>row.imageFail)],
+      ["두 모델 모두 놓침", groups.fn.filter(row=>!row.imageFail)]
+    ];
+    const pairedRows=matches.map(([label,products])=>[
+      label,products.length+"개",products.length ? products.map(({id})=>
+        '<span title="'+escape(id)+'">'+escape(displayId(id))+'</span>').join(", ") : "—"
+    ]);
+    const pairedEvidence=slide("paired","같은 불량 제품 대조","두 모델이 같은 불량 제품을 맞혔나?",
+      '<p>외관검사에서 불량으로 확인된 '+defects+'개의 제품 ID를 기준으로, 선택한 두 모델의 판정을 대조했습니다.</p>'+
+      grid(["판정 결과","제품 수","시험 제품 번호"],pairedRows,"실제 불량 제품에서 두 모델의 판정 대조"));
 
     const reasonRows=Array.from(reasons, ([reason,v])=>[escape(reason),v.total+"개",v.total?v.text+"개":"—",v.total?v.image+"개":"—"]);
     const reasonTable=slide("types","불량 유형별 비교","어떤 종류의 불량을 잡았나?",
       grid(["불량 유형","실제 불량","텍스트 검출","이미지 검출"],reasonRows,"시험 제품의 불량 유형별 검출 수")+
-      '<p>같은 시험 제품을 센서값과 사진으로 각각 판정했습니다. 표의 — 표시는 이 시험에 해당 불량이 없다는 뜻입니다.</p>');
+      '<p>현재 선택한 텍스트 모델과 이미지 모델의 결과입니다. 표의 — 표시는 이 시험에 해당 불량이 없다는 뜻입니다.</p>');
 
     const medianRows=Object.entries(outcomes).map(([key,label])=>[
       label,groups[key].length+"개",...stats[key].map((s,j)=>s.n
@@ -112,8 +161,9 @@
         : groups[key].length?"측정값 없음":"—")
     ]);
     const measurements=slide("measurements","그룹별 센서값","맞힌 제품과 틀린 제품은 센서값이 얼마나 달랐나?",
+      '<p>'+takeaway+' '+detail+'</p>'+
       grid(["텍스트 판정 결과","제품 수","충진 시간 중앙값","최대 사출 압력 중앙값"],medianRows,"시험 그룹별 충진 시간과 최대 사출 압력의 중앙값")+
-      '<p>중앙값은 빈칸을 뺀 뒤 측정값을 순서대로 놓았을 때 가운데 값입니다. 첫 화면의 사례는 두 센서값이 모두 기록되고 양품·불량이 함께 나온 조합 중, 취약한 쪽의 오류가 가장 많았던 사례입니다.</p>');
+      '<p>중앙값은 빈칸을 뺀 뒤 측정값을 순서대로 놓았을 때 가운데 값입니다. 사례는 두 값이 같았던 양품·불량 중 취약한 쪽의 오류가 가장 많았던 조건입니다.</p>');
 
     function examples(keys, name, label) {
       const rows = keys.map(key=>{
@@ -126,7 +176,7 @@
       return slide(name,label,label,grid(["텍스트 판정 결과","제품 번호 · 실제 검사","충진 시간 / 최대 사출 압력","이미지 판정"],rows,label)+
         '<p>각 그룹에서 제품 ID순으로 첫 번째 시험 제품을 뽑았습니다. 센서값은 결측치를 채우기 전 기록입니다.</p>');
     }
-    return {answer, evidence:reasonTable+measurements+examples(["tn","tp"],"right","맞힌 제품 예시")+examples(["fn","fp"],"wrong","틀린 제품 예시")};
+    return {answer:ranked.answer, evidence:ranked.evidence+pairedEvidence+reasonTable+measurements+examples(["tn","tp"],"right","맞힌 제품 예시")+examples(["fn","fp"],"wrong","틀린 제품 예시")};
   }
   window.RG3Cases = {build};
 })();

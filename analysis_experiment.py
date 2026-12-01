@@ -94,6 +94,14 @@ def describe_validation(api, y_train, run, scores):
     return {"validationAP": baseline, "importance": importance, "secondaryAdvisory": advisory}
 
 
+def outside_training_range(training, testing, test_ids):
+    """각 열에서 학습 때 관측한 최솟값·최댓값을 벗어난 시험 제품 ID를 찾는다."""
+    lower = np.nanmin(training, axis=0)
+    upper = np.nanmax(training, axis=0)
+    outside = (testing < lower) | (testing > upper)
+    return test_ids[outside.any(axis=1)].tolist()
+
+
 def run(dataset, output, sensor_api=None):
     if sensor_api is None:
         import sensor_experiment as sensor_api
@@ -122,10 +130,12 @@ def run(dataset, output, sensor_api=None):
                            "strongestPearson": {"key": strongest,
                                "label": next(title for key, title, *_ in sensor_api.FEATURES if key == strongest),
                                "rWithFail": float(pearson[strongest])}},
-              "runs": {}}
+              "outsideTrainingRange": {}, "runs": {}}
     with threadpool_limits(limits=1):
         for split, column in sensor_api.SPLITS.items():
             train = np.flatnonzero(manifest[column].eq("train"))
+            test = np.flatnonzero(manifest[column].eq("test"))
+            bundle["outsideTrainingRange"][split] = outside_training_range(raw[train], raw[test], df.index[test])
             for method in sensor_api.METHODS:
                 validation = training_interpretation(sensor_api, raw, y, train, method)
                 for model in sensor_api.MODELS:
