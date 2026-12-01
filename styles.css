@@ -63,6 +63,10 @@ option,optgroup {color:var(--ink);background:#111927}
 .quiet-button:hover,.paging button:hover,.filter-group button:hover,.mode-tabs button:hover {border-color:#557285;color:var(--ink)}
 .primary-btn {background:#a6e8ed;color:#0b1b24;border-color:#a6e8ed}.primary-btn:hover {background:#cbf6f8}
 #select-best {background:transparent;color:var(--cyan);border-color:#2b4654}
+#selection-why {margin-left:0}
+#ap-selection-note {flex-basis:100%;font-size:12px;line-height:1.35;color:#b9cbdc}
+#case-evidence {margin-top:12px;border-top:1px solid var(--line)}
+#case-evidence>summary {padding:11px 2px;color:var(--cyan);font-size:13px;font-weight:620;cursor:pointer}
 .compact-label {display:flex;align-items:center;gap:8px;color:var(--subtle);font-size:13px}
 .score-section,.inputs,.truth-card,.product-browser,.match-board {background:linear-gradient(110deg,#0e1523 0%,#0a101a 80%);border:1px solid var(--line);border-radius:9px}
 .score-section {margin-top:18px;padding:clamp(17px,2vw,30px)}
@@ -85,6 +89,15 @@ option,optgroup {color:var(--ink);background:#111927}
 .rank-panel {min-width:0;padding-left:clamp(18px,2vw,30px);border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:center}
 .rank-meta {display:flex;justify-content:space-between;gap:9px;margin:7px 0 12px;color:var(--subtle);font-size:12px}
 .rank-meta i {display:inline-block;width:7px;height:7px;background:var(--fire);margin-right:5px}
+.rank-switch {display:flex;flex-wrap:wrap;gap:6px;margin-bottom:5px}
+.rank-switch button {font:inherit;font-size:12px;font-weight:650;color:#a9bfd0;background:transparent;border:1px solid #38516a;border-radius:6px;padding:4px 8px;cursor:pointer}
+.rank-switch button[aria-pressed="true"] {color:#a9ebf8;background:#142936;border-color:#51889b}
+#pr-plot {display:block;width:100%;height:clamp(87px,12vh,140px);overflow:visible}
+#pr-plot path {fill:none;vector-effect:non-scaling-stroke}
+#pr-plot text {fill:#a5bdcb;font-family:inherit;font-size:10px}
+.pr-axis {stroke:#546f81}.pr-baseline {stroke:#f4ad79;stroke-dasharray:4 3;stroke-width:1.7}
+.pr-line {stroke:#76d8ec;stroke-width:1.7}.pr-point {fill:#fff3cc;stroke:#071827;stroke-width:1.5}
+#pr-key {font-size:11px;color:#c3d3dd;margin:3px 0 0;text-align:center}
 #score-rank {display:grid;grid-template-columns:repeat(23,minmax(0,1fr));gap:3px;max-width:500px}
 #score-rank i {height:8px;background:#25384a;border-radius:1px}
 #score-rank i.rank-defect {background:var(--fire);box-shadow:0 0 7px #fda97e44}

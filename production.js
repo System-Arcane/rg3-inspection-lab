@@ -4,6 +4,7 @@
 
   const phases = ["금형 닫힘", "충전", "냉각", "취출"];
   const duration = [500, 650, 650, 550];
+  const speedOptions = [1, 2, 5, 10];
   const lanes = ["양품", "불량"];
   const featureKeys = ["Barrel_Temperature_1", "Max_Injection_Pressure", "Max_Injection_Speed", "Cycle_Time"];
   const featureLabels = ["배럴 온도", "최대 사출 압력", "최대 사출 속도", "사이클 시간"];
@@ -119,6 +120,7 @@
   let mount, ctx = null, active = false, playing = false, timer = null;
   let phase = -1, total = 0, alerts = 0, normalCount = 0, issueCount = 0, recovered = false, fault = false;
   let pools = [[], []], cursor = [0, 0], record = null, history = [], indices = [], phaseEnds = 0, remaining = 0;
+  let requestedRate = 1, scheduledRate = 1, reviewingFail = false;
   const get = selector => mount.querySelector(selector);
   const put = (selector, value) => { get(selector).textContent = value; };
 
@@ -126,9 +128,9 @@
     mount = document.getElementById("production-line");
     if (!mount || mount.dataset.ready) return;
     mount.dataset.ready = "true";
-    mount.innerHTML = '<div class="ln-grid"><div class="ln-stage" data-phase="idle"><div class="ln-stage-head"><div><span class="ln-caption">사출성형 · RG3 RH</span><h2>사출 라인</h2></div><div class="ln-status" role="status"><i></i><span data-ln-status>대기</span></div></div>' +
+    mount.innerHTML = '<div class="ln-grid"><div class="ln-stage" data-phase="idle"><div class="ln-stage-head"><div><span class="ln-caption">사출성형 · RG3 RH</span><h2>사출 라인</h2></div><div class="ln-indicators"><div class="ln-status" role="status"><i></i><span data-ln-status>대기</span></div><small class="ln-rate-note" data-ln-rate role="status" hidden></small></div></div>' +
       machine + '<div class="ln-stages" aria-label="사출 공정 단계">' + phases.map((name, i) => '<span data-ln-step="'+i+'"><i></i>'+name+'</span>').join("")+'</div>' +
-      '<div class="ln-controls"><button type="button" class="ln-primary" data-ln-control><span aria-hidden="true">▶</span> 가동 시작</button><button type="button" data-ln-act disabled>조치 취하기</button><button type="button" data-ln-reset disabled>초기화</button></div></div>' +
+      '<div class="ln-controls"><button type="button" class="ln-primary" data-ln-control><span aria-hidden="true">▶</span> 가동 시작</button><button type="button" data-ln-act disabled>조치 취하기</button><label class="ln-speed">배속 <select data-ln-speed>'+speedOptions.map(rate => '<option value="'+rate+'">'+rate+'×</option>').join('')+'</select></label><button type="button" data-ln-reset disabled>초기화</button></div></div>' +
       '<aside class="ln-output" data-outcome="none"><div class="ln-panel-head"><h3>텍스트 모델 예측</h3><span data-ln-seq>대기</span></div><div class="ln-result" data-ln-result>—</div><p data-ln-current>첫 제품 대기 중</p><div class="ln-score-history"><div><span>최근 불량 점수</span><small><i></i>판정 기준</small></div><svg data-ln-chart viewBox="0 0 228 59" role="img" aria-label="최대 여섯 제품의 실제 모델 출력 점수"></svg></div><div class="ln-counter"><div><small>생산 수</small><b data-ln-total>0</b></div><div><small>불량 예측</small><b data-ln-alerts>0</b></div></div><div class="ln-model-info"><span data-ln-model></span><small data-ln-settings></small></div></aside></div>' +
       '<section class="ln-reads"><h3>제품별 측정값</h3><div class="ln-channels">'+featureLabels.map((name,i)=>'<div><small>'+name+'</small><b data-ln-value="'+i+'">—</b><span data-ln-unit="'+i+'"></span><svg class="ln-trace" viewBox="0 0 126 23" aria-hidden="true"><path d="M1 20h124" class="ln-baseline"/><path data-ln-trace="'+i+'"/></svg></div>').join("")+'</div></section>' +
       '<div class="ln-history-head"><h3>최근 생산 기록</h3><span>최근 6개</span></div><div class="ln-history" data-ln-history></div>' +
@@ -136,6 +138,19 @@
     get("[data-ln-control]").addEventListener("click", () => playing ? pause() : play());
     get("[data-ln-act]").addEventListener("click", intervene);
     get("[data-ln-reset]").addEventListener("click", reset);
+    try {
+      const saved = Number(localStorage.getItem("rg3.line.speed"));
+      if (speedOptions.includes(saved)) requestedRate = saved;
+    } catch { /* 로컬 HTML에서도 현재 세션의 배속을 사용할 수 있다. */ }
+    const control = get("[data-ln-speed]");
+    control.value = String(requestedRate);
+    control.addEventListener("change", () => {
+      const next = Number(control.value);
+      if (!speedOptions.includes(next)) return;
+      requestedRate = next;
+      try { localStorage.setItem("rg3.line.speed", String(next)); } catch { /* 저장소 접근이 제한된 환경 */ }
+      updateTiming();
+    });
     document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
     window.addEventListener("pagehide", pause);
   }
@@ -148,7 +163,7 @@
   function reset() {
     stopTimer();
     playing = false; phase = -1; total = 0; alerts = 0; normalCount = 0; issueCount = 0;
-    recovered = false; fault = false; record = null; history = []; cursor = [0, 0]; remaining = 0;
+    recovered = false; fault = false; reviewingFail = false; record = null; history = []; cursor = [0, 0]; remaining = 0;
     paint();
   }
 
@@ -177,6 +192,20 @@
     stage.dataset.phase = phase < 0 ? "idle" : String(phase);
     stage.dataset.playing = String(playing);
     stage.dataset.issue = String(fault);
+    const rate = effectiveRate();
+    stage.dataset.rate = String(rate);
+    const note = get("[data-ln-rate]");
+    const message = reviewingFail ? "불량 확인 · "+rate+"×" : "";
+    if (note.textContent !== message) note.textContent = message;
+    note.hidden = !reviewingFail;
+    // Keep the machinery and the clock at the same rate, even halfway through a stage.
+    for (const animation of stage.getAnimations({subtree:true})) {
+      if (animation.playbackRate !== rate) animation.playbackRate = rate;
+      if (typeof CSSTransition !== "undefined" && animation instanceof CSSTransition) {
+        if (!playing && animation.playState === "running") animation.pause();
+        else if (playing && animation.playState === "paused") animation.play();
+      }
+    }
     mount.querySelectorAll("[data-ln-step]").forEach((step, i) => {
       step.className = phase === i ? "current" : "";
       if (phase === i) step.setAttribute("aria-current", "step"); else step.removeAttribute("aria-current");
@@ -266,6 +295,7 @@
     total++;
     alerts += Number(result.fail);
     record = { id:sample.id, truth:sample.truth, raw, score:result.score, fail:result.fail, n:total };
+    reviewingFail = Boolean(result.fail);
     history.unshift(record);
     if (history.length > 6) history.pop();
     if (fault) issueCount++; else normalCount++;
@@ -278,8 +308,23 @@
     phase = 0;
   }
 
-  function schedule(delay) {
+  function effectiveRate() {
+    return reviewingFail ? Math.min(1, requestedRate / 2) : requestedRate;
+  }
+
+  function unfinishedStage() {
+    return Math.max(0, phaseEnds - performance.now()) * scheduledRate;
+  }
+
+  function updateTiming() {
+    if (playing) schedule(unfinishedStage());
+    showStage();
+  }
+
+  function schedule(simulatedMs) {
     stopTimer();
+    scheduledRate = effectiveRate();
+    const delay = simulatedMs / scheduledRate;
     phaseEnds = performance.now() + delay;
     timer = setTimeout(() => {
       timer = null;
@@ -292,22 +337,23 @@
   function play() {
     if (!active || !ctx || document.hidden || playing) return;
     playing = true;
-    if (phase<0) nextCycle();
+    if (phase<0) { nextCycle(); remaining = duration[phase]; }
     showStage();
-    schedule(remaining || duration[phase]);
+    schedule(remaining);
     remaining = 0;
   }
 
   function pause() {
     if (!playing) return;
-    remaining = Math.max(10, phaseEnds - performance.now());
+    remaining = unfinishedStage();
     stopTimer(); playing = false; showStage();
   }
 
   function intervene() {
     if (!playing || !fault) return;
     fault = false; normalCount = 0; issueCount = 0; recovered = true;
-    showStage();
+    reviewingFail = false;
+    updateTiming();
   }
 
   window.RG3Line = {setContext};

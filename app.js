@@ -7,7 +7,7 @@
   const splits = {random: "단순임의추출", systematic: "계통추출", stratified: "층화추출"};
   const textModels = {dt: "결정나무", rf: "랜덤포레스트", mlp: "MLP"};
   const imageModels = {mlp: "MLP", cnn: "CNN"};
-  const titles = {text: "텍스트 모델", image: "이미지 모델", products: "제품별 판정", analysis: "결과 해석", line: "사출 시연"};
+  const titles = {text: "텍스트 모델", image: "이미지 모델", evaluation: "성능 평가", analysis: "결과 해석", line: "사출 시연"};
   const metrics = {
     detected: ["불량 검출 수", "실제 불량 중 모델이 잡은 제품 수. 분모는 이번 시험의 실제 불량 수입니다."],
     recall: ["재현율", "실제 불량 중 모델이 불량으로 판정한 비율입니다."],
@@ -97,12 +97,30 @@
       return {id, truth: Number(t.truth[i]), s: Number(t.pred[i]), v: Number(v.pred[j]), ss: t.scores[i], vs: v.scores[j]};
     });
   }
-  function selectBest(both) {
-    const best = runs => runs.filter(r => r.split === state.split).reduce((a, b) => a.ap >= b.ap ? a : b);
-    if (both || state.view !== "image") {
-      const t = best(sensor.runs); state.imputer = t.imputer; state.model = t.model;
-    }
-    if (both || ["image", "products", "analysis"].includes(state.view)) state.image = best(vision.runs).model;
+  // Each score is the training set's out-of-fold AP. A model pair must share a test cohort.
+  const candidatePairs = sensor.runs.flatMap(t => vision.runs
+    .filter(v => v.split === t.split).map(v => ({text: t, image: v, ap: (t.ap + v.ap) / 2})));
+  const topAP = runs => runs.reduce((a,b) => a.ap >= b.ap ? a : b);
+  function searchScope(view) {
+    if (view === "image") return "image";
+    return ["analysis","evaluation"].includes(view) ? "pair" : "text";
+  }
+  const selections = {
+    text: {n:sensor.runs.length, rule:"결측치 처리법·추출 방식·텍스트 모델을 모두 바꾸어 학습 검증 AP를 비교합니다."},
+    image: {n:vision.runs.length, rule:"추출 방식과 이미지 모델을 모두 바꾸어 학습 검증 AP를 비교합니다."},
+    pair: {n:candidatePairs.length, rule:"결측치 처리법, 추출 방식, 두 모델을 모두 비교합니다. 같은 시험 ID를 쓰는 쌍 중 두 학습 검증 AP의 산술평균이 가장 높은 조합을 고릅니다."}
+  };
+  let selectedByAP = null;
+  function selectBest(view, announce) {
+    const scope = searchScope(view);
+    const isPair = scope === "pair";
+    const best = topAP(isPair ? candidatePairs : scope === "image" ? vision.runs : sensor.runs);
+    const t = isPair ? best.text : scope === "text" ? best : null;
+    const v = isPair ? best.image : scope === "image" ? best : null;
+    state.split = (t || v).split;
+    if (t) {state.imputer = t.imputer; state.model = t.model;}
+    if (v) state.image = v.model;
+    selectedByAP = announce ? scope : null;
   }
   function conditionValues() {
     $("imputer").value = state.imputer;
@@ -116,6 +134,45 @@
     state.caseId = null; state.raw = null; state.sampleId = null; state.edited = false; state.reveal = false;
     renderPage();
   }
+  function drawPrecisionRecall(run) {
+    const plot = $("pr-plot");
+    const svgElement = (tag, attributes, label) => {
+      const out = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      Object.entries(attributes).forEach(([key,value]) => out.setAttribute(key, value));
+      if (label != null) out.textContent = label;
+      return out;
+    };
+    const ranked = run.scores.map((value,i) => ({value, defect: run.truth[i]})).sort((a,b) => b.value-a.value);
+    const {tp, fp, fn} = counts(run), defects = tp+fn;
+    const x = recall => 33 + 258*recall, y = precision => 72 - 62*precision;
+    const prevalence = defects/ranked.length;
+    const marks = [
+      svgElement("title", {}, "판정 기준을 바꿨을 때 실제 불량을 잡은 비율(재현율)과 경보 중 실제 불량 비율(정밀도)"),
+      svgElement("path", {d:"M33 10V72H291",class:"pr-axis"}),
+      svgElement("path", {d:"M33 "+y(prevalence)+"H291",class:"pr-baseline"}),
+      svgElement("text", {x:0,y:12}, "1.0"),
+      svgElement("text", {x:10,y:74}, "0"),
+      svgElement("text", {x:33,y:91}, "0"),
+      svgElement("text", {x:270,y:91}, "1.0"),
+      svgElement("text", {x:42,y:10}, "정밀도"),
+      svgElement("text", {x:142,y:91}, "재현율")
+    ];
+    // Equal scores cross the threshold together. Each recall interval uses precision at its right endpoint.
+    let hits = 0, path = "M33 10";
+    for (let i=0; i<ranked.length;) {
+      const cutoff = ranked[i].value;
+      do { hits += ranked[i].defect; i++; } while (i<ranked.length && ranked[i].value===cutoff);
+      path += "V"+y(hits/i).toFixed(2)+"H"+x(hits/defects).toFixed(2);
+    }
+    marks.push(svgElement("path", {d:path,class:"pr-line"}));
+    if (tp+fp) {
+      const point=svgElement("circle", {cx:x(tp/defects),cy:y(tp/(tp+fp)),r:3.6,class:"pr-point"});
+      point.append(svgElement("title", {}, "현재 기준 · 재현율 "+(100*tp/defects).toFixed(1)+"% · 정밀도 "+(100*tp/(tp+fp)).toFixed(1)+"%"));
+      marks.push(point);
+    }
+    plot.replaceChildren(...marks);
+    $("pr-key").textContent = "점선  시험 불량률 "+(100*prevalence).toFixed(1)+"%  ·  "+(tp+fp?"● 현재 판정 기준":"현재 불량 예측 0개");
+  }
   function renderModels() {
     const textMode = state.view === "text";
     const run = textMode ? sr() : vr();
@@ -128,7 +185,7 @@
         if (!Object.hasOwn(outcomeLabels, key)) return;
         state.caseOutcome = {view: textMode ? "text" : "image", key};
         state.caseId = null;
-        location.hash = "products";
+        location.hash = "evaluation";
       }
     });
     $("cohort").textContent = splits[state.split] + " · 시험 " + rows.length + "개 중 불량 " + (tp + fn) + "개";
@@ -136,6 +193,7 @@
     $("metric-definition").textContent = metrics[state.metric][1];
     $("sensor-matrix").hidden = !textMode; $("vision-matrix").hidden = textMode;
     if (textMode) drawTextMatrix(); else drawImageComparison();
+    drawPrecisionRecall(run);
     const scoreKey = textMode ? "ss" : "vs";
     const ranked = rows.slice().sort((a, b) => b[scoreKey] - a[scoreKey]);
     $("score-rank").replaceChildren(...ranked.map((r, i) => {
@@ -158,7 +216,7 @@
         const run = sensor.runs.find(r => r.split === state.split && r.model === model && r.imputer === im);
         const {value, ratio} = metricValue(run);
         const cell = button(label + " · " + name + " · " + metrics[state.metric][0] + " " + value, value, () => {
-          state.imputer = im; state.model = model; chooseCondition();
+          selectedByAP = null; state.imputer = im; state.model = model; chooseCondition();
         }, state.imputer === im && state.model === model);
         cell.style.setProperty("--progress", (100 * ratio) + "%");
         cell.className = "score-cell";
@@ -172,7 +230,7 @@
       const run = vision.runs.find(r => r.split === state.split && r.model === model);
       const {value, ratio} = metricValue(run);
       const b = button(label + " · " + metrics[state.metric][0] + " " + value, "", () => {
-        state.image = model; chooseCondition();
+        selectedByAP = null; state.image = model; chooseCondition();
       }, state.image === model);
       b.className = "image-score";
       const bar = element("i", "score-bar");
@@ -323,7 +381,7 @@
   function renderPage() {
     const {view, mode} = state;
     const image = view === "image";
-    const paired = view === "analysis" || view === "products";
+    const paired = view === "analysis" || view === "evaluation";
     document.querySelectorAll("[data-view]").forEach(a => {
       if (a.dataset.view === view) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
@@ -332,24 +390,45 @@
     $("mode-tabs").hidden = view !== "text";
     $("imputer-field").hidden = $("model-field").hidden = image;
     $("image-model-field").hidden = !image && !paired;
-    $("select-best").textContent = paired ? "검증 AP 최고 조합" : "검증 AP 최고 모델";
+    const scope = searchScope(view), search = selections[scope];
+    $("select-best").textContent = "전체 " + search.n + "조합 · 최고 " + (paired ? "평균 AP" : "AP");
+    $("select-best").title = search.rule;
+    const apNote = $("ap-selection-note");
+    apNote.hidden = selectedByAP !== scope;
+    if (!apNote.hidden) {
+      const tv = sr().ap, iv = vr().ap;
+      apNote.textContent = paired ? "학습 검증 AP  ·  텍스트 " + tv.toFixed(4) + "  +  이미지 " + iv.toFixed(4) +
+        "  →  동일 가중 평균 " + ((tv + iv) / 2).toFixed(4) + "  ·  동일 추출 방식의 전체 " + search.n + "쌍 중 1위" :
+        "학습 검증 AP " + (image ? iv : tv).toFixed(4) + "  ·  전체 " + search.n + "개 조합 중 1위";
+    }
     $("performance-page").hidden = !(image || (view === "text" && mode === "performance"));
     $("predict-page").hidden = !(view === "text" && mode === "predict");
-    $("products-page").hidden = view !== "products";
+    $("evaluation-page").hidden = view !== "evaluation";
     $("analysis-page").hidden = view !== "analysis";
     $("line-page").hidden = view !== "line";
     if (!$("performance-page").hidden) renderModels();
     if (!$("predict-page").hidden) renderInput();
-    if (view === "products") renderProducts();
+    if (view === "evaluation") {
+      window.RG3Evaluation.render({sensorRun: sr(), imageRun: vr(), rows,
+        textLabel: textModels[state.model], imageLabel: imageModels[state.image], splitLabel: splits[state.split]});
+      if ($("case-evidence").open) renderProducts();
+    }
     if (view === "analysis") window.RG3Analysis?.render({split: state.split, sensorRun: sr(), imageRun: vr()});
+    window.RG3Rationale?.render({split: state.split, sensorRun: sr(), imageRun: vr(), selectedByAP});
     window.RG3Line?.setContext({active: view === "line", pipeline: pipeline(), run: sr(), split: state.split});
   }
   function setRoute() {
-    const hash = location.hash.slice(1);
+    let hash = location.hash.slice(1);
+    if (hash === "products") {
+      hash = "evaluation";
+      history.replaceState(history.state, "", "#evaluation");
+    }
+    if (hash === "evaluation") $("case-evidence").open = Boolean(state.caseOutcome);
+    else state.caseOutcome = null;
     state.view = Object.hasOwn(titles, hash) ? hash : "text";
     if (hash === "simulate") state.mode = "predict";
     renderPage();
-    if (state.view === "products" && state.caseOutcome) {
+    if (state.view === "evaluation" && state.caseOutcome) {
       const filter = $("case-filters").querySelector("[data-outcome-filter]");
       filter?.focus({preventScroll:true});
       filter?.scrollIntoView({block:"center"});
@@ -362,10 +441,21 @@
     options($("vision-model"), imageModels);
     options($("metric"), Object.fromEntries(Object.entries(metrics).map(([key, [label]]) => [key, label])));
     [["imputer", "imputer"], ["split", "split"], ["sensor-model", "model"], ["vision-model", "image"]].forEach(([id, key]) => {
-      $(id).addEventListener("change", event => {state[key] = event.target.value; chooseCondition();});
+      $(id).addEventListener("change", event => {selectedByAP = null; state[key] = event.target.value; chooseCondition();});
     });
     $("metric").addEventListener("change", e => {state.metric = e.target.value; renderModels();});
-    $("select-best").addEventListener("click", () => {selectBest(false); chooseCondition();});
+    for (const view of ["pr","rank"]) {
+      $("show-"+view).addEventListener("click", () => {
+        for (const option of ["pr","rank"]) {
+          $(option+"-view").hidden = option !== view;
+          $("show-"+option).setAttribute("aria-pressed", String(option === view));
+        }
+      });
+    }
+    $("select-best").addEventListener("click", () => {selectBest(state.view, true); chooseCondition();});
+    $("case-evidence").addEventListener("toggle", () => {
+      if (state.view === "evaluation" && $("case-evidence").open) renderProducts();
+    });
     $("case-id").addEventListener("change", e => {state.caseId = e.target.value; renderProducts();});
     $("case-prev").addEventListener("click", () => moveCase(-1)); $("case-next").addEventListener("click", () => moveCase(1));
     $("sample-filter").addEventListener("change", e => {
@@ -377,7 +467,18 @@
     $("reveal").addEventListener("click", () => {state.reveal = true; drawPrediction();});
     document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => {state.mode = b.dataset.mode; renderPage();}));
     window.addEventListener("hashchange", setRoute);
-    selectBest(true); conditionValues(); updatePairs();
+    const initialView = location.hash.slice(1);
+    if (initialView === "image") selectBest("image", false);
+    else if (["evaluation","products","analysis"].includes(initialView)) selectBest("evaluation", false);
+    else selectBest("text", false);
+    // Start with the strongest companion for this cohort until the presenter picks another one.
+    if (initialView === "image") {
+      const t = topAP(sensor.runs.filter(r => r.split === state.split));
+      state.imputer = t.imputer; state.model = t.model;
+    } else if (!["evaluation","products","analysis"].includes(initialView)) {
+      state.image = topAP(vision.runs.filter(r => r.split === state.split)).model;
+    }
+    conditionValues(); updatePairs();
     $("workspace").hidden = false; $("load-status").hidden = true; setRoute();
   }
   try { init(); } catch (error) {

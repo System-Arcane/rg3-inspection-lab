@@ -5,20 +5,26 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#050811">
   <title>AI 응용제조 3팀 · 사출 외관 불량 예측</title>
-  <link rel="stylesheet" href="styles.css?v=signal">
+  <link rel="stylesheet" href="styles.css?v=review">
   <link rel="stylesheet" href="flow.css?v=verdict">
   <link rel="stylesheet" href="pair-map.css?v=signal">
-  <link rel="stylesheet" href="line.css?v=signal">
-  <link rel="stylesheet" href="analysis.css?v=signal">
+  <link rel="stylesheet" href="line.css?v=review">
+  <link rel="stylesheet" href="evaluation.css?v=review">
+  <link rel="stylesheet" href="analysis.css?v=review">
+  <link rel="stylesheet" href="rationale.css?v=review">
+  <link rel="stylesheet" href="presentation.css?v=review">
   <script defer src="data/sensor.js?v=team3"></script>
   <script defer src="data/vision.js?v=team3"></script>
   <script defer src="inference.js?v=team3"></script>
-  <script defer src="production.js?v=signal"></script>
+  <script defer src="production.js?v=review"></script>
   <script defer src="data/analysis.js?v=team3"></script>
   <script defer src="flow.js?v=verdict"></script>
   <script defer src="pair-map.js?v=signal"></script>
-  <script defer src="analysis.js?v=team3"></script>
-  <script defer src="app.js?v=verdict"></script>
+  <script defer src="evaluation.js?v=review"></script>
+  <script defer src="analysis.js?v=review"></script>
+  <script defer src="rationale.js?v=review"></script>
+  <script defer src="app.js?v=review"></script>
+  <script defer src="presentation.js?v=review"></script>
 </head>
 <body>
 <header class="sitehead">
@@ -27,10 +33,11 @@
     <nav class="mainnav" aria-label="분석 화면">
       <a href="#text" data-view="text" aria-current="page">텍스트 모델</a>
       <a href="#image" data-view="image">이미지 모델</a>
-      <a href="#products" data-view="products">제품별 판정</a>
+      <a href="#evaluation" data-view="evaluation">성능 평가</a>
       <a href="#analysis" data-view="analysis">결과 해석</a>
       <a href="#line" data-view="line"><i class="nav-pulse" aria-hidden="true"></i>사출 시연</a>
     </nav>
+    <button type="button" id="fullscreen-toggle" class="quiet-button" aria-pressed="false">전체화면</button>
   </div>
 </header>
 <main class="frame">
@@ -48,7 +55,9 @@
       <label>추출 방식<select id="split"></select></label>
       <label id="model-field">텍스트 모델<select id="sensor-model"></select></label>
       <label id="image-model-field">이미지 모델<select id="vision-model"></select></label>
-      <button type="button" id="select-best" class="quiet-button" title="학습 데이터의 3겹 검증 평균 정밀도(AP)가 가장 높은 조합">검증 AP 최고 조합</button>
+      <button type="button" id="select-best" class="quiet-button">전체 조합 · 최고 AP</button>
+      <button type="button" id="selection-why" class="quiet-button" aria-haspopup="dialog" aria-controls="method-dialog">선정 근거</button>
+      <span id="ap-selection-note" role="status" hidden></span>
     </section>
     <section id="performance-page" class="page-pane" aria-label="모델 성능 분석">
       <div id="model-flow" aria-label="입력과 모델 판정의 흐름"></div>
@@ -57,7 +66,16 @@
           <label class="metric-select">평가 지표<select id="metric" aria-describedby="metric-definition"></select></label>
         </div>
         <div class="metric-info"><b id="metric-name"></b><span id="metric-definition" role="status"></span></div>
-        <div class="performance-detail"><div class="matrix-panel"><div id="sensor-matrix"></div><div id="vision-matrix" hidden></div></div><aside class="rank-panel"><h3>불량 점수 순위</h3><div class="rank-meta"><span>높음 → 낮음</span><span><i></i>실제 불량</span></div><div id="score-rank" aria-label="모델 점수가 높은 순서로 본 시험 제품"></div></aside></div>
+        <div class="performance-detail"><div class="matrix-panel"><div id="sensor-matrix"></div><div id="vision-matrix" hidden></div></div>
+          <aside class="rank-panel">
+            <div class="rank-switch" role="group" aria-label="시험 제품 점수 그래프 선택">
+              <button type="button" id="show-pr" aria-controls="pr-view" aria-pressed="true">정밀도–재현율</button>
+              <button type="button" id="show-rank" aria-controls="rank-view" aria-pressed="false">불량 점수 순위</button>
+            </div>
+            <div id="pr-view"><svg id="pr-plot" viewBox="0 0 300 96" role="img" aria-label="시험 제품의 정밀도–재현율 곡선"></svg><p id="pr-key"></p></div>
+            <div id="rank-view" hidden><div class="rank-meta"><span>높음 → 낮음</span><span><i></i>실제 불량</span></div><div id="score-rank" aria-label="모델 점수가 높은 순서로 본 시험 제품"></div></div>
+          </aside>
+        </div>
       </section>
     </section>
     <section id="predict-page" class="page-pane" aria-label="측정값으로 합불 예측" hidden>
@@ -83,21 +101,26 @@
         </aside>
       </div>
     </section>
-    <section id="products-page" class="page-pane" aria-label="제품별 판정" hidden>
-      <section class="match-board">
-        <div class="section-head"><div><h2>같은 불량, 두 모델의 판정</h2><p id="match-note"></p></div></div>
-        <div id="match-map"></div>
-      </section>
-      <div id="case-filters" class="filter-group" aria-label="제품 목록 필터"></div>
-      <div class="product-browser">
-        <div class="case-head"><label>시험 제품<select id="case-id"></select></label><div class="paging"><button id="case-prev" aria-label="이전 제품" type="button">←</button><button id="case-next" aria-label="다음 제품" type="button">→</button></div></div>
-        <div id="case-detail"></div>
-      </div>
+    <section id="evaluation-page" class="page-pane" aria-label="성능 평가" hidden>
+      <div id="evaluation-overview"></div>
+      <details id="case-evidence">
+        <summary>시험 제품별 근거 보기</summary>
+        <section class="match-board">
+          <div class="section-head"><div><h2>같은 불량, 두 모델의 판정</h2><p id="match-note"></p></div></div>
+          <div id="match-map"></div>
+        </section>
+        <div id="case-filters" class="filter-group" aria-label="제품 목록 필터"></div>
+        <div class="product-browser">
+          <div class="case-head"><label>시험 제품<select id="case-id"></select></label><div class="paging"><button id="case-prev" aria-label="이전 제품" type="button">←</button><button id="case-next" aria-label="다음 제품" type="button">→</button></div></div>
+          <div id="case-detail"></div>
+        </div>
+      </details>
     </section>
     <section id="analysis-page" class="page-pane" hidden><div id="model-analysis"></div></section>
     <section id="line-page" class="page-pane" hidden><div id="production-line"></div></section>
   </div>
   <noscript>이 사이트를 사용하려면 JavaScript를 켜세요.</noscript>
-  <footer><span>서울과학기술대학교 · AI 응용제조 3팀</span><a id="python-download" href="rg3_experiment.py?v=verdict" download="rg3_experiment.py">실험 Python 다운로드 ↓</a></footer>
+  <footer><span>서울과학기술대학교 · AI 응용제조 3팀</span><a id="python-download" href="rg3_experiment.py?v=review" download="rg3_experiment.py">실험 Python 다운로드 ↓</a></footer>
 </main>
+<dialog id="method-dialog" aria-labelledby="method-rationale-title"></dialog>
 </body></html>

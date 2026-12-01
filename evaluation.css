@@ -1,0 +1,65 @@
+#evaluation-overview {margin:0 0 16px}
+.ev-shell {border:1px solid #29394e;border-radius:10px;background:linear-gradient(120deg,#101526,#090f1b 53%,#0a111e);color:#eff5ff;overflow:hidden}
+.ev-cohort {display:flex;align-items:center;justify-content:space-between;gap:10px 20px;flex-wrap:wrap;padding:14px clamp(16px,2.1vw,30px);background:#0c1320;border-bottom:1px solid #243144}
+.ev-cohort h2 {font-size:clamp(18px,1.65vw,24px)}.ev-cohort h2 b {font-family:var(--mono);font-weight:600;letter-spacing:-.045em}
+.ev-cohort-info {display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px;font-size:13px;color:#b7c4d8}.ev-cohort-info span+span {padding-left:10px;border-left:1px solid #39435a}.ev-cohort-info .ev-bad {color:#ffc09e}
+.ev-panels {display:grid;grid-template-columns:minmax(260px,.75fr) minmax(0,1.65fr)}
+.ev-match,.ev-performance {min-width:0;padding:clamp(16px,2.1vw,30px)}
+.ev-match {background:radial-gradient(ellipse at 8% 45%,#6644971b,transparent 60%);display:flex;flex-direction:column}
+.ev-match h3,.ev-performance h3 {font-size:clamp(17px,1.43vw,23px);line-height:1.4;font-weight:600;letter-spacing:-.045em}
+.ev-result {color:#edf4ff;padding:7px 0 0;display:flex;align-items:baseline;gap:clamp(6px,1vw,14px);font-family:var(--mono);font-variant-numeric:tabular-nums;line-height:1.2}
+.ev-result strong {font-size:clamp(45px,5.4vw,80px);font-weight:550;letter-spacing:-.08em;color:#c7b8ff;text-shadow:0 0 28px #a487ff32}
+.ev-result b,.ev-result .ev-slash {font-size:clamp(26px,3vw,45px);font-weight:500}.ev-result b {color:#98e6f2}.ev-result .ev-slash {color:#61718d}.ev-result-unit {font-size:15px;color:#a3b3c6}
+.ev-explain {font-size:14px;line-height:1.6;color:#c6d3e5;word-break:keep-all}
+.ev-breakdown {margin-top:auto;padding-top:22px}.ev-breakdown figcaption {font-size:12px;color:#a6b8cd;font-weight:600}
+.ev-units {margin:8px 0 12px;display:flex;gap:4px;height:12px}.ev-unit {flex:1;min-width:0;border-radius:2px}
+.ev-legend {list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 18px;font-size:12px;color:#bfcde0}
+.ev-legend li {display:flex;align-items:center;gap:6px;min-width:0}.ev-legend b {margin-left:auto;color:#e2ecf7;font-variant-numeric:tabular-nums}
+.ev-dot {display:inline-block;width:9px;height:9px;border-radius:2px;flex-shrink:0}
+.ev-both {background:linear-gradient(105deg,#c5a0ff 0 45%,#77e4f5 55%)}.ev-text {background:#ac8af4}.ev-image {background:#58cfe5}
+.ev-miss {background:repeating-linear-gradient(-48deg,#283347 0px,#283347 3px,#3f5069 3px,#3f5069 5px)}
+.ev-performance {border-left:1px solid #243144;background:#0c1320a6}
+.ev-table-heading {display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.ev-table-modes {display:none}
+.ev-display {display:inline-flex;gap:2px;padding:2px;margin-bottom:7px;border:1px solid #2c3c51;border-radius:5px;background:#0b1422}
+.ev-display button {background:none;border:0;border-radius:3px;padding:4px 13px;color:#b6c5d9;font-size:12px;line-height:1.35}
+.ev-display button[aria-pressed=true]{background:#25384d;color:#e2f8ff;font-weight:650}
+.ev-plot {width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.ev-plot th,.ev-plot td {padding:5px clamp(5px,.8vw,12px);text-align:left}
+.ev-plot th:first-child {width:22%}.ev-plot thead th {vertical-align:bottom;color:#a6b7cb;font-size:11px;font-weight:550}
+.ev-plot thead strong {display:block;font-size:13px;font-weight:650;color:#e0eafa}.ev-plot thead small {display:block;font-size:10px;line-height:1.5;margin:2px 0 4px}
+.ev-axis {display:flex;justify-content:space-between;font:10px var(--mono);color:#96a6be;border-bottom:1px solid #314259;padding-bottom:2px}
+.ev-plot tr+tr>* {border-top:1px solid #1d293b}
+.ev-rate-label {display:flex;gap:3px 7px;justify-content:space-between;align-items:baseline;margin-bottom:3px;white-space:nowrap;line-height:1.2}
+.ev-rate-label b {font:600 13px var(--mono);color:#e7f5ff}.ev-rate-label span {font-size:11px;color:#bccad9}
+.ev-track {height:6px;background:linear-gradient(to right,transparent 49.5%,#667a90 49.5%,#667a90 50.5%,transparent 50.5%),#243144;border-radius:2px;overflow:hidden}
+.ev-track i {display:block;height:100%;background:#6fd8ed}.ev-plot [data-ev-rate=falseAlarm] .ev-track i {background:#eda780}
+.rg3-fit .ev-plot th,.rg3-fit .ev-plot td {padding-block:clamp(4px,.75vh,10px)}
+@media(min-width:1200px) and (min-height:720px){.rg3-fit .ev-plot .ev-rate-label b,.rg3-fit .ev-plot thead strong{font-size:clamp(14px,1.8vh,20px)}.rg3-fit .ev-plot .ev-rate-label span,.rg3-fit .ev-plot thead small{font-size:clamp(12px,1.5vh,16px)}}
+@media(max-width:480px){.ev-plot th,.ev-plot td{padding:5px 3px}.ev-plot th:first-child{width:29%}.ev-rate-label{flex-wrap:wrap;gap:0 4px}.ev-rate-label b{font-size:11px}.ev-rate-label span{font-size:10px}.ev-plot thead strong{font-size:12px}}
+.ev-selected-key {display:flex;align-items:center;gap:6px;font-size:11px;color:#b8c8d9;white-space:nowrap}
+.ev-selected-key::before {content:"";width:7px;height:7px;background:#d6e6f4;border-radius:99px}
+.ev-table {width:100%;border-collapse:collapse;table-layout:fixed;line-height:1.25;font-variant-numeric:tabular-nums}
+.ev-table th,.ev-table td {padding:8px 4px;text-align:right}
+.ev-table th:first-child {width:18%;text-align:left;padding-left:8px}
+.ev-table thead th {vertical-align:bottom;border-bottom:1px solid #314158;color:#a9b9cc;font-size:11px;font-weight:600;word-break:keep-all}
+.ev-table td {position:relative;color:#c5d2e3;font:520 clamp(11px,.94vw,15px)/1.3 var(--mono);white-space:nowrap}
+.ev-table tr+tr>* {border-top:1px solid #1c293a}
+.ev-table .ev-model {vertical-align:middle;color:#dce7f6;letter-spacing:-.04em}
+.ev-model span {display:block;color:#ab9bcb;font-size:10px;line-height:1.3}.ev-model strong {display:block;font-size:clamp(12px,.97vw,15px);font-weight:600;word-break:keep-all;margin-top:1px}.ev-i-row .ev-kind {color:#8dbfc8}
+.ev-selected.ev-t-row {background:linear-gradient(90deg,#a883ed18,#a883ed06);box-shadow:inset 2px 0 #bc9aff}
+.ev-selected.ev-i-row {background:linear-gradient(90deg,#57e2f71b,#57e2f706);box-shadow:inset 2px 0 #66e6fa}
+.ev-selected td {color:#eff5ff;font-weight:640}
+.ev-selected.ev-t-row .ev-model strong,.ev-selected.ev-t-row [data-ev-metric=detected] {color:#d5c2ff}
+.ev-selected.ev-i-row .ev-model strong,.ev-selected.ev-i-row [data-ev-metric=detected] {color:#96effb}
+.ev-help {margin-top:5px;border-top:1px solid #263346;font-size:12px;color:#a9bbd0;padding-top:7px}.ev-help summary {cursor:pointer;width:fit-content}.ev-help dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;margin:7px 0 0}.ev-help dl>div {display:flex;gap:8px}.ev-help dt {min-width:54px;font-weight:650;color:#d4e6f2}.ev-help dd {margin:0}
+@media(max-width:1100px) and (min-width:861px){.ev-match,.ev-performance {padding:16px}.ev-legend {gap:5px 12px}}
+@media(max-width:860px){.ev-panels {display:block}.ev-match {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;column-gap:24px}.ev-match h3 {grid-column:1/-1}.ev-result {grid-column:1;grid-row:2}.ev-explain {grid-column:1;grid-row:3}.ev-breakdown {grid-column:2;grid-row:2/4;margin:auto 0;padding-top:10px}.ev-performance {border-left:0;border-top:1px solid #243144}}
+@media(max-width:640px){
+ .ev-match{display:block}.ev-breakdown{padding-top:15px}
+ .ev-table-heading {align-items:center}.ev-table-modes {display:flex;gap:2px;margin:6px 0 9px;padding:2px;width:fit-content;border:1px solid #293a51;border-radius:5px}.ev-table-modes button {background:transparent;border:0;border-radius:3px;padding:4px 9px;color:#a9bbd0;font-size:12px}.ev-table-modes button[aria-pressed=true]{color:#e5f6fc;background:#25374a}
+ .ev-performance[data-ev-group=counts] .ev-rate-col,.ev-performance[data-ev-group=rates] .ev-count-col {display:none}
+ .ev-table th:first-child {width:28%}.ev-table thead th {font-size:11px}.ev-table td{font-size:12px}.ev-model strong {font-size:13px}
+ .ev-cohort-info{font-size:12px}.ev-help dl{display:block}.ev-help dl>div{margin:4px 0}.ev-legend{gap:5px 13px}
+}
+@media(prefers-reduced-motion:no-preference){.ev-result strong,.ev-units{animation:ev-surface .24s ease-out both}@keyframes ev-surface{from{opacity:.35}to{opacity:1}}}
