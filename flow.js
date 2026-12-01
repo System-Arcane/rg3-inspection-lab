@@ -158,6 +158,10 @@
     outcomes.forEach(([k,label])=>{
       const b=el("button","fl-output"); b.type="button";b.dataset.flowOutcome=k;
       b.setAttribute("aria-label",label+" "+counts[k]+"개 제품 보기");
+      if(k==="tn") {
+        b.title="실제 양품 "+(counts.tn+counts.fp)+"개 중 모델이 양품으로 맞힌 제품 "+counts.tn+"개";
+        b.setAttribute("aria-description",b.title);
+      }
       const circ=el("span","fl-symbol");circ.append(icon(k));
       const qty=el("b","fl-count",counts[k]);qty.append(el("span","fl-unit","개"));
       b.append(circ,el("span","fl-io-label",label),qty);
@@ -171,7 +175,11 @@
     const legends=el("div","fl-legends");
     legends.append(el("span","","시험 제품별 불량 점수"),el("span","fl-actual","실제 불량"),el("span","fl-axis","시험 제품 순서 →"));
     base.append(legends);
-    panel.append(cap,subtitles,graph,base);
+    panel.append(cap,subtitles,graph);
+    if (matched > 0 && counts.tp+counts.fp===matched) {
+      panel.append(el("p","fl-verdict-note","시험 제품 "+matched+"개를 모두 불량으로 예측했습니다. 실제 양품 "+counts.fp+"개도 전부 불량으로 판정됐습니다."));
+    }
+    panel.append(base);
     root.replaceChildren(panel);
   }
   window.RG3Flow={render:draw};

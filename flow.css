@@ -64,3 +64,4 @@
   .fl-base svg{height:28px}.fl-legends {gap:9px;font-size:9px}.fl-axis{font-size:9px}
 }
 @media(max-width:365px){#model-flow .fl-panel{padding-left:8px;padding-right:8px}.fl-meta{font-size:9px}.fl-count{font-size:16px}.fl-output .fl-symbol{width:20px;height:20px}.fl-graph{height:287px}}
+.fl-verdict-note {margin:8px 0 2px;color:#f3c6ae;font-size:13px;line-height:1.55;word-break:keep-all}

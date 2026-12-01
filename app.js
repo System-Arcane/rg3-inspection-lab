@@ -6,7 +6,7 @@
   const imputers = {mean: "평균값", median: "중앙값", tree: "결정나무", linear: "선형회귀"};
   const splits = {random: "단순임의추출", systematic: "계통추출", stratified: "층화추출"};
   const textModels = {dt: "결정나무", rf: "랜덤포레스트", mlp: "MLP"};
-  const imageModels = {mlp: "MLP", cnn: "2D CNN"};
+  const imageModels = {mlp: "MLP", cnn: "CNN"};
   const titles = {text: "텍스트 모델", image: "이미지 모델", products: "제품별 판정", analysis: "결과 해석", line: "사출 시연"};
   const metrics = {
     detected: ["불량 검출 수", "실제 불량 중 모델이 잡은 제품 수. 분모는 이번 시험의 실제 불량 수입니다."],

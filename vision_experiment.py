@@ -1,4 +1,4 @@
-"""RG3 합성 검사 이미지의 제품 단위 분할, ROI, MLP·2D CNN 학습 및 시험 결과 내보내기.
+"""RG3 합성 검사 이미지의 제품 단위 분할, ROI, MLP·CNN 학습 및 시험 결과 내보내기.
 
 python vision_experiment.py --dataset "팀프로젝트 자료" --output .
 """
