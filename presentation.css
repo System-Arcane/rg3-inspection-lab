@@ -26,7 +26,6 @@
 .rg3-fit #metric-formula {margin-top:4px;padding-top:4px}
 .rg3-fit .score-table {border-spacing:3px 2px}.rg3-fit .score-table thead th {height:17px}
 .rg3-fit .score-cell {min-height:clamp(23px,3.3vh,34px);padding-block:1px}
-.rg3-fit #vision-matrix{min-height:0;gap:4px}.rg3-fit .image-score{padding:5px 10px}
 .rg3-fit #model-flow .fl-panel {padding:clamp(9px,1.7vh,22px) clamp(13px,2.2vw,34px) 7px}
 .rg3-fit #model-flow .fl-cap {margin-bottom:3px}
 .rg3-fit .fl-sides span::after {margin-top:2px}
@@ -63,6 +62,7 @@
 .rg3-fit .ln-counter {padding:3px 0}.rg3-fit .ln-model-info{margin:2px 0 0}
 .rg3-fit .ln-reads{margin:5px 0 0;padding:5px 11px}.rg3-fit .ln-channels{margin-top:4px}.rg3-fit .ln-trace{height:18px;max-height:20px}
 .rg3-fit .ln-history-head{margin:5px 0 2px}.rg3-fit .ln-record{padding:4px 6px}
+.rg3-fit .ln-history{--record-row-height:66px}
 .rg3-fit .ln-disclosure,.rg3-fit .ln-limit{margin:4px 0 0;line-height:1.35;font-size:12px}
 @media(max-width:1100px){.rg3-fit #case-detail {grid-template-columns:minmax(72px,.35fr) minmax(0,1fr)}.rg3-fit .ia-main{grid-template-columns:minmax(180px,.68fr) minmax(0,1.8fr)}}
 @media(max-width:740px){
@@ -114,11 +114,11 @@
 }
 @media(min-width:600px) and (max-width:950px) and (max-height:500px){
  .rg3-fit #workspace {display:grid;grid-template-columns:minmax(155px,20%) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:4px 12px;align-items:start;padding-top:3px}
- .rg3-fit .view-heading,.rg3-fit #conditions,.rg3-fit #fit-pager{grid-column:1}
+ .rg3-fit .view-heading,.rg3-fit #workspace > #conditions,.rg3-fit #fit-pager{grid-column:1}
  .rg3-fit .view-heading{grid-row:1;display:flex;align-items:flex-start;flex-direction:column;gap:2px}
- .rg3-fit #conditions{grid-row:2;display:flex;flex-wrap:wrap;gap:3px;margin:0}
- .rg3-fit #conditions>label{flex-basis:100%;justify-content:space-between;padding-inline:5px}
- .rg3-fit #conditions>button{margin:0;font-size:11px}.rg3-fit #conditions select{font-size:12px}
+ .rg3-fit #workspace > #conditions{grid-row:2;display:flex;flex-wrap:wrap;gap:3px;margin:0}
+ .rg3-fit #workspace > #conditions>label{flex-basis:100%;justify-content:space-between;padding-inline:5px}
+ .rg3-fit #workspace > #conditions>button{margin:0;font-size:11px}.rg3-fit #workspace > #conditions select{font-size:12px}
  .rg3-fit #fit-pager{grid-row:3;gap:3px;flex-wrap:wrap;margin-top:1px}
  .rg3-fit #fit-pager button{min-width:24px}.rg3-fit #fit-pager span{min-width:0;flex:1;font-size:11px}
  .rg3-fit #workspace>.page-pane{grid-column:2;grid-row:1/4}

@@ -8,6 +8,9 @@
 .ia-finding h2,.ia-finding p,.ia-evidence h3,.ia-points,.ia-points dd {margin:0}
 .ia-finding {word-break:keep-all;overflow-wrap:anywhere}
 .ia-findings {display:grid;gap:10px}
+#product-conditions-slot:empty,
+.ia-findings:has(.ia-types details[open], .ia-limits details[open]) #analysis-conditions-slot {display:none}
+#analysis-conditions-slot .controls {margin:4px 0 0}
 .ia-finding {
   min-width:0;position:relative;padding:clamp(16px,1.6vw,26px) clamp(16px,2.2vw,32px);
   border:1px solid var(--ia-rule);border-radius:8px;background:#0c1420;--ia-accent:var(--ia-cyan);

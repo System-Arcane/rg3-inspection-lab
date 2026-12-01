@@ -128,7 +128,7 @@
     mount = document.getElementById("production-line");
     if (!mount || mount.dataset.ready) return;
     mount.dataset.ready = "true";
-    mount.innerHTML = '<div class="ln-grid"><div class="ln-stage" data-phase="idle"><div class="ln-stage-head"><div><span class="ln-caption">사출성형 · RG3 RH</span><h2>사출 라인</h2></div><div class="ln-indicators"><div class="ln-status" role="status"><i></i><span data-ln-status>대기</span></div><small class="ln-rate-note" data-ln-rate role="status" hidden></small></div></div>' +
+    mount.innerHTML = '<div class="ln-grid"><div class="ln-stage" data-phase="idle"><div class="ln-stage-head"><div><span class="ln-caption">사출성형 · RG3 RH</span><h2>사출 라인</h2></div><div class="ln-indicators"><div class="ln-status" role="status"><i></i><span data-ln-status>대기</span></div><small class="ln-rate-note" data-ln-rate role="status"></small></div></div>' +
       machine + '<div class="ln-stages" aria-label="사출 공정 단계">' + phases.map((name, i) => '<span data-ln-step="'+i+'"><i></i>'+name+'</span>').join("")+'</div>' +
       '<div class="ln-controls"><button type="button" class="ln-primary" data-ln-control><span aria-hidden="true">▶</span> 가동 시작</button><button type="button" data-ln-act disabled>조치 취하기</button><label class="ln-speed">배속 <select data-ln-speed>'+speedOptions.map(rate => '<option value="'+rate+'">'+rate+'×</option>').join('')+'</select></label><button type="button" data-ln-reset disabled>초기화</button></div></div>' +
       '<aside class="ln-output" data-outcome="none"><div class="ln-panel-head"><h3>텍스트 모델 예측</h3><span data-ln-seq>대기</span></div><div class="ln-result" data-ln-result>—</div><p data-ln-current>첫 제품 대기 중</p>' +
@@ -204,7 +204,6 @@
     const note = get("[data-ln-rate]");
     const message = reviewingFail ? "불량 예측 · "+rate+"×" : "";
     if (note.textContent !== message) note.textContent = message;
-    note.hidden = !reviewingFail;
     // Keep the machinery and the clock at the same rate, even halfway through a stage.
     for (const animation of stage.getAnimations({subtree:true})) {
       if (animation.playbackRate !== rate) animation.playbackRate = rate;

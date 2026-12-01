@@ -5,24 +5,24 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#050811">
   <title>AI 응용제조 3팀 · 사출 외관 불량 예측</title>
-  <link rel="stylesheet" href="styles.css?v=roc-analysis">
+  <link rel="stylesheet" href="styles.css?v=selected-roc">
   <link rel="stylesheet" href="flow.css?v=inspection-curve">
   <link rel="stylesheet" href="pair-map.css?v=signal">
-  <link rel="stylesheet" href="line.css?v=roc-analysis">
-  <link rel="stylesheet" href="analysis.css?v=roc-analysis">
-  <link rel="stylesheet" href="presentation.css?v=roc-analysis">
+  <link rel="stylesheet" href="line.css?v=selected-roc">
+  <link rel="stylesheet" href="analysis.css?v=selected-roc">
+  <link rel="stylesheet" href="presentation.css?v=selected-roc">
   <script defer src="data/sensor.js?v=team3"></script>
   <script defer src="data/vision.js?v=model-summary"></script>
   <script defer src="inference.js?v=team3"></script>
-  <script defer src="production.js?v=roc-analysis"></script>
+  <script defer src="production.js?v=selected-roc"></script>
   <script defer src="data/analysis.js?v=roc-analysis"></script>
   <script defer src="flow.js?v=roc-analysis"></script>
   <script defer src="pair-map.js?v=answers"></script>
-  <script defer src="analysis-cases.js?v=roc-analysis"></script>
-  <script defer src="analysis-explain.js?v=roc-analysis"></script>
-  <script defer src="analysis.js?v=roc-analysis"></script>
-  <script defer src="app.js?v=roc-analysis"></script>
-  <script defer src="presentation.js?v=inspection-curve"></script>
+  <script defer src="analysis-cases.js?v=selected-roc"></script>
+  <script defer src="analysis-explain.js?v=selected-roc"></script>
+  <script defer src="analysis.js?v=selected-roc"></script>
+  <script defer src="app.js?v=selected-roc"></script>
+  <script defer src="presentation.js?v=selected-roc"></script>
 </head>
 <body>
 <header class="sitehead">
@@ -81,16 +81,16 @@
                 <div class="curve-y-ticks" aria-hidden="true"><span>1</span><span>0.5</span><span>0</span></div>
                 <div class="curve-area">
                   <svg id="metric-curve" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-labelledby="curve-title" aria-describedby="roc-description roc-legend">
-                    <desc id="roc-description">가로축은 실제 양품을 불량으로 예측한 비율, 세로축은 실제 불량을 잡은 비율입니다. 대각선은 무작위 분류, 굵은 선은 선택한 모델입니다.</desc>
+                    <desc id="roc-description">가로축은 실제 양품을 불량으로 예측한 비율, 세로축은 실제 불량을 잡은 비율입니다. 실선은 선택한 모델의 시험 결과이고, 대각선 점선은 무작위 분류 기준입니다.</desc>
                     <path class="curve-grid" d="M0 0H100M0 50H100M0 100H100M0 0V100M50 0V100M100 0V100"/>
                     <path class="roc-baseline" d="M0 100L100 0"/>
-                    <g id="roc-lines"></g>
+                    <g id="roc-lines"><path id="roc-line"/></g>
                   </svg>
                 </div>
                 <div class="curve-x-ticks" aria-hidden="true"><span>0</span><span>0.5</span><span>1</span></div>
                 <span id="curve-x-label">양품 오답률</span>
               </div>
-              <div class="roc-legend-row"><span title="ROC 곡선 아래 면적">AUC</span><div id="roc-legend"></div></div>
+              <div class="roc-legend-row"><span title="ROC 곡선 아래 면적">AUC</span><div id="roc-legend"><span class="roc-key" id="roc-value"></span></div></div>
             </div>
             <button type="button" id="open-score-matrix" aria-haspopup="dialog" aria-controls="score-matrix-dialog">혼동행렬 · 계산식 보기</button>
           </section>
@@ -131,6 +131,7 @@
     </section>
     <section id="analysis-page" class="page-pane" aria-label="결과 해석" hidden>
       <button type="button" id="analysis-back" class="quiet-button" hidden>← 결과 해석으로</button>
+      <div id="product-conditions-slot"></div>
       <div id="model-analysis"></div>
       <details id="case-evidence" data-evidence="products">
         <summary>시험 제품별 근거 보기</summary>
@@ -148,6 +149,6 @@
     <section id="line-page" class="page-pane" hidden><div id="production-line"></div></section>
   </div>
   <noscript>이 사이트를 사용하려면 JavaScript를 켜세요.</noscript>
-  <footer><span>서울과학기술대학교 · AI 응용제조 3팀</span><a id="python-download" href="rg3_experiment.py?v=roc-analysis" download="rg3_experiment.py">실험 Python 다운로드 ↓</a></footer>
+  <footer><span>서울과학기술대학교 · AI 응용제조 3팀</span><a id="python-download" href="rg3_experiment.py?v=selected-roc" download="rg3_experiment.py">실험 Python 다운로드 ↓</a></footer>
 </main>
 </body></html>

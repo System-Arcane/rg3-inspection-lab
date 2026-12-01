@@ -163,7 +163,65 @@
         a.values[0]-b.values[0] || a.values[1]-b.values[1])[0];
   }
 
-  function build({sensorRun, imageRun, displayId}) {
+  const splitNames = {random:"단순임의", systematic:"계통", stratified:"층화"};
+  const mean = values => values.reduce((total,v)=>total+v,0)/values.length;
+
+  function overview({displayId}) {
+    const families = new Map(), labels={dt:"결정나무",rf:"랜덤포레스트",mlp:"MLP",cnn:"CNN"};
+    for (const run of [...window.RG3_SENSOR.runs,...window.RG3_VISION.runs]) {
+      const name=(run.imputer?"텍스트 ":"이미지 ")+labels[run.model];
+      if (!families.has(name)) families.set(name,[]);
+      const profile=modelProfile(run,name);
+      profile.auc=window.RG3Roc(run).auc;
+      families.get(name).push(profile);
+    }
+    const splits=Object.keys(splitNames);
+    const ranked=Array.from(families,([name,profiles])=>{
+      const bySplit=splits.map(split=>profiles.filter(p=>p.run.split===split));
+      const f1=bySplit.map(group=>mean(group.map(p=>p.f1)));
+      const auc=bySplit.map(group=>mean(group.map(p=>p.auc)));
+      return {name,profiles,f1,auc,meanF1:mean(f1),meanAuc:mean(auc)};
+    }).sort((a,b)=>b.meanF1-a.meanF1);
+    function reason(family,high) {
+      const first=family.profiles[0];
+      if (first.run.imputer && first.entry.trainingFit) {
+        const train=mean(family.profiles.map(p=>p.entry.trainingFit.rocAuc));
+        const validation=mean(family.profiles.map(p=>p.entry.validationRocAuc));
+        const bad=family.profiles.map(p=>window.RG3_ANALYSIS.overview.fail-p.tp-p.fn);
+        return '학습에 쓴 불량 원본은 분할당 '+Math.min(...bad)+'~'+Math.max(...bad)+'개였습니다. 학습 AUC '+train.toFixed(3)+'에 비해 교차검증 AUC가 '+validation.toFixed(3)+'에 그쳐 학습 사례에 과적합했을 가능성이 있습니다.';
+      }
+      const strongest=family.profiles.reduce((a,b)=>a.f1>=b.f1?a:b);
+      return escape(splitNames[strongest.run.split])+'추출 사례 · '+modelReason(strongest,displayId,high);
+    }
+    function point(label,family,high) {
+      return '<div><dt>'+label+'</dt><dd><strong>'+family.name+'</strong> <small>평균 F1 '+family.meanF1.toFixed(3)+
+        '</small><span class="ia-why">'+reason(family,high)+'</span></dd></div>';
+    }
+    const answer='<dl class="ia-points">'+point('전체 평균 F1이 가장 높은 모델',ranked[0],true)+
+      point('전체 평균 F1이 가장 낮은 모델',ranked[ranked.length-1],false)+'</dl>';
+    const headers=['모델',...Object.values(splitNames),'평균'];
+    const f1=slide('overall-f1','전체 모델 F1 비교','세 추출 방식에서 실제 불량을 얼마나 잘 구분했나?',
+      grid(headers,ranked.map(f=>[f.name,...[...f.f1,f.meanF1].map(n=>n.toFixed(3))]),'세 추출 방식별 시험 F1과 평균')+
+      '<p>텍스트 모델은 각 추출 방식에서 네 결측치 처리법의 F1을 먼저 평균냈습니다. 마지막 열은 세 추출 방식을 같은 비중으로 평균낸 값입니다. 추출 방식 간에 시험 제품이 겹치므로 제품 수를 합산하지 않았습니다.</p>');
+    const auc=slide('overall-auc','전체 모델 AUC 비교','판정 기준을 바꿔 보아도 양품과 불량을 구분할 수 있나?',
+      grid(headers,ranked.map(f=>[f.name,...[...f.auc,f.meanAuc].map(n=>n.toFixed(3))]),'세 추출 방식별 시험 ROC AUC와 평균')+
+      '<p>AUC는 1에 가까울수록 양불을 잘 구분하며 0.5는 무작위 수준입니다. F1과 같은 방식으로 평균을 냈습니다.</p>');
+    const cnn=families.get('이미지 CNN');
+    const reasons=[...new Set(['가스','미성형','초기허용불량',...cnn.flatMap(p=>p.entry.reasons.map(r=>r.reason))])];
+    const rows=splits.map(split=>{
+      const p=cnn.find(profile=>profile.run.split===split);
+      return [splitNames[split],...reasons.map(name=>{
+        const r=p.entry.reasons.find(x=>x.reason===name);
+        return r?r.detected+' / '+r.total:'—';
+      }),p.fp+' / '+(p.fp+p.tn)];
+    });
+    const types=slide('overall-types','이미지 CNN의 불량 유형별 판정','이미지 CNN이 잡은 불량은 추출 방식에 따라 달랐습니다.',
+      grid(['추출 방식',...reasons.map(escape),'양품 오답 / 양품'],rows,'이미지 CNN의 유형별 불량 정답 수와 양품 오답 수')+
+      '<p>불량 유형 열은 검출 수 / 실제 불량 수입니다. 같은 이미지 CNN도 시험 제품과 학습 자료가 달라지면 검출 결과가 달라졌습니다. —는 해당 유형이 시험에 없었다는 뜻입니다.</p>');
+    return {answer,evidence:f1+auc+types};
+  }
+
+  function conditionEvidence({sensorRun, imageRun, displayId}) {
     const source = window.RG3_SENSOR, photos = window.RG3_VISION.products;
     const featureIndexes = measures.map(m=>source.features.findIndex(f=>f.key===m.key));
     const imageById = new Map(imageRun.ids.map((id,i)=>[id, imageRun.pred[i]]));
@@ -250,7 +308,8 @@
       return slide(name,label,label,grid(["텍스트 판정 결과","제품 번호 · 실제 검사","충진 시간 / 최대 사출 압력","이미지 판정"],rows,label)+
         '<p>각 그룹에서 제품 ID순으로 첫 번째 시험 제품을 뽑았습니다. 센서값은 결측치를 채우기 전 기록입니다.</p>');
     }
-    return {answer:ranked.answer, evidence:ranked.evidence+pairedEvidence+reasonTable+measurements+examples(["tn","tp"],"right","맞힌 제품 예시")+examples(["fn","fp"],"wrong","틀린 제품 예시")};
+    const current=slide("selected-models","선택 조건의 모델별 성능","선택한 추출·결측치 조건에서는 어떤 모델이 앞섰나?",ranked.answer);
+    return current+ranked.evidence+pairedEvidence+reasonTable+measurements+examples(["tn","tp"],"right","맞힌 제품 예시")+examples(["fn","fp"],"wrong","틀린 제품 예시");
   }
-  window.RG3Cases = {build};
+  window.RG3Cases = {overview,conditionEvidence};
 })();

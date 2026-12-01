@@ -73,13 +73,15 @@ option,optgroup {color:var(--ink);background:#111927}
 .score-table {width:100%;border-collapse:separate;border-spacing:4px 5px;table-layout:fixed}
 .score-table th {color:var(--subtle);font-size:13px;font-weight:550;white-space:nowrap}
 .score-table th:first-child {text-align:left;width:clamp(52px,21%,83px)}
-.score-table thead th:nth-child(3) {width:30%}
+#sensor-matrix .score-table thead th:nth-child(3) {width:30%}
+#vision-matrix .score-table th:first-child {width:clamp(76px,35%,115px)}
+#vision-matrix .score-table thead th:nth-child(3) {width:auto}
 .score-table thead th {height:22px}
 .score-cell {position:relative;isolation:isolate;overflow:hidden;width:100%;min-height:35px;border-radius:3px;border:1px solid #283245;background:#101725;color:#d5e5f4;font:550 13px var(--mono)}
-.score-cell::before,.score-bar::before {content:"";position:absolute;inset:0 auto 0 0;width:var(--progress);background:linear-gradient(90deg,#2c2446,#373456);z-index:-1}
-.score-cell[aria-pressed=true],.image-score[aria-pressed=true] {border-color:#a695d6;color:#f0e9ff}
+.score-cell::before {content:"";position:absolute;inset:0 auto 0 0;width:var(--progress);background:linear-gradient(90deg,#2c2446,#373456);z-index:-1}
+.score-cell[aria-pressed=true] {border-color:#a695d6;color:#f0e9ff}
 .score-cell[aria-pressed=true]::after {content:"";position:absolute;right:5px;top:5px;width:4px;height:4px;border-radius:50%;background:var(--violet);box-shadow:0 0 6px #bba0fe66}
-.score-cell:hover,.image-score:hover {border-color:#8597b3}
+.score-cell:hover {border-color:#8597b3}
 .metric-detail-panel {min-width:0;display:grid;grid-template-columns:minmax(132px,.7fr) minmax(0,1.3fr);gap:8px clamp(12px,1.6vw,24px);border-left:1px solid var(--line);padding-left:clamp(12px,1.7vw,25px)}
 .selected-result,.score-curve {min-width:0}
 #selected-model-summary {margin:0;color:var(--ink);font-size:13px;line-height:1.4}
@@ -105,16 +107,14 @@ option,optgroup {color:var(--ink);background:#111927}
 .score-curve [data-model=dt],.score-curve [data-model=cnn] {--roc-color:#70e2e9}
 .score-curve [data-model=rf] {--roc-color:#fdba77}
 .score-curve [data-model=mlp] {--roc-color:#c4a3ff}
-#roc-lines path {stroke:var(--roc-color);stroke-width:1.45;opacity:.85;stroke-linejoin:round}
-#roc-lines path[data-selected=true] {stroke-width:2.5;opacity:1}
+#roc-line {stroke:var(--roc-color);stroke-width:2.5;stroke-linejoin:round}
 .curve-x-ticks {grid-column:2;display:flex;justify-content:space-between;margin-top:3px}
 #curve-x-label {grid-column:2;text-align:center;margin-top:-1px}
 .roc-legend-row,#roc-legend {display:flex;align-items:baseline;gap:3px 8px}
 .roc-legend-row {margin-top:6px;font-variant-numeric:tabular-nums}
 #roc-legend {flex-wrap:wrap}
-.roc-key {white-space:nowrap}
+.roc-key {white-space:nowrap;font-weight:700;color:var(--ink)}
 .roc-key::before {content:"";display:inline-block;width:9px;margin:0 4px 3px 0;border-top:2px solid var(--roc-color)}
-.roc-key[data-selected=true] {font-weight:700;color:var(--ink)}
 #confusion-table {border-spacing:4px 3px;margin:-2px -4px 0;width:calc(100% + 8px);font-variant-numeric:tabular-nums}
 #confusion-table th {padding:0 4px;text-align:center;color:var(--subtle);font-size:12px;font-weight:550;white-space:nowrap}
 #confusion-table tbody th {width:1%;padding-left:0;padding-right:8px;text-align:left}
@@ -136,11 +136,6 @@ option,optgroup {color:var(--ink);background:#111927}
 #metric-formula dd {margin:0;overflow-wrap:anywhere}
 .formula-rule {color:var(--subtle)}
 .formula-substitution {font-family:var(--mono);color:#d1eff5}
-#vision-matrix {display:grid;gap:9px;align-content:center;min-height:142px}
-.image-score {display:grid;grid-template-columns:minmax(66px,1fr) minmax(0,3fr) minmax(55px,1fr);align-items:center;gap:12px;text-align:left;padding:13px 16px;border-radius:4px;border:1px solid var(--line);background:#101826;font-size:14px}
-.image-score b {text-align:right;font:550 14px var(--mono)}
-.score-bar {display:block;background:#263043;height:5px;position:relative;isolation:isolate;overflow:hidden}
-.score-bar::before {background:linear-gradient(90deg,#7260a2,#c6aaff)}
 .prediction-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,29%);gap:16px;align-items:start}
 .inputs,.truth-card,.product-browser,.match-board {padding:clamp(16px,2vw,29px)}
 .sample-selectors {display:flex;align-items:end;gap:9px;flex-wrap:wrap;margin:18px 0 23px}

@@ -9,7 +9,7 @@
   const pager=document.createElement("div"); pager.id="fit-pager";pager.hidden=true;pager.setAttribute("role","group");pager.setAttribute("aria-label","화면 단위로 보기");
   const prev=document.createElement("button"),next=document.createElement("button"),title=document.createElement("span");
   prev.type=next.type="button";prev.textContent="←";next.textContent="→";prev.setAttribute("aria-label","이전 화면");next.setAttribute("aria-label","다음 화면");title.setAttribute("aria-live","polite");
-  pager.append(prev,title,next);controls.after(pager);
+  pager.append(prev,title,next);document.getElementById("performance-page").before(pager);
   const hasFullscreen=()=>Boolean(document.fullscreenElement || document.webkitFullscreenElement || displayFull.matches);
 
   function activePane() {
@@ -34,7 +34,8 @@
         }
         const open=get(".ia-finding details[open]");
         if (open) return Array.from(open.querySelectorAll(".ia-evidence > [data-ia-slide]"),el=>set(el.dataset.iaSlide,el));
-        return many(".ia-finding").map((el,i)=>set(["모델별 성능","주요 변수와 오차","한계와 개선"][i],el));
+        return [set("모델별 성능",get(".ia-types")),set("한계와 개선",get(".ia-limits")),
+          set("주요 변수와 오차",get("#analysis-conditions-slot"),get(".ia-factors"))];
       }
       case "line-page":
         return [set("사출 라인과 제어",get(".ln-stage")),set("텍스트 모델 판정",get(".ln-output")),set("제품 측정과 기록",get(".ln-reads"),get(".ln-history-head"),get(".ln-history"),get(".ln-disclosure"),get(".ln-limit"))];

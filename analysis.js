@@ -2,9 +2,9 @@
   "use strict";
   const splits = {random:"단순임의", systematic:"계통", stratified:"층화"};
   const sections = [
-    ["types", "성능이 우수하거나 낮은 데이터의 특성 분석", "모델별 성능과 시험 제품 보기"],
-    ["factors", "주요 영향 변수 및 오차 발생 원인 검토", "실제 측정값과 판정 근거 보기"],
-    ["limits", "모델의 한계점 및 성능 개선 방안 제시", "현재 모델 개선안과 오토인코더 실험 보기"]
+    ["types", "성능이 우수하거나 낮은 데이터의 특성 분석", "전체 모델 성능과 불량 유형 보기"],
+    ["limits", "모델의 한계점 및 성능 개선 방안 제시", "현재 모델 개선안과 오토인코더 실험 보기"],
+    ["factors", "주요 영향 변수 및 오차 발생 원인 검토", "선택한 조합의 측정값과 판정 근거 보기"]
   ];
 
   function compareSplits(sensorRun, imageRun) {
@@ -61,15 +61,32 @@
 
   function render({sensorRun, imageRun, displayId, evidence}) {
     const root = document.getElementById("model-analysis");
+    if (!root.firstElementChild) {
+      root.innerHTML = '<div class="ia-findings">'+
+        finding(sections[0], window.RG3Cases.overview({displayId}))+
+        finding(sections[1], window.RG3Explain.overviewLimits())+
+        '<div id="analysis-conditions-slot"></div>'+
+        finding(sections[2], {answer:"",evidence:""})+'</div>';
+    }
+    const factors = root.querySelector(".ia-factors");
+    const key = [sensorRun.split, sensorRun.imputer, sensorRun.model, imageRun.model].join("|");
+    if (factors.dataset.condition !== key) {
+      renderFactors(factors, sensorRun, imageRun, displayId);
+      factors.dataset.condition = key;
+    }
+    root.querySelectorAll("details").forEach(el => {el.open = el.dataset.evidence === evidence;});
+  }
+
+  function renderFactors(card, sensorRun, imageRun, displayId) {
     const analysis = window.RG3_ANALYSIS;
     const model = analysis.runs[[sensorRun.imputer,sensorRun.split,sensorRun.model].join("|")];
     const image = analysis.runs[["image",imageRun.split,imageRun.model].join("|")];
     const args = {sensorRun, imageRun, model, image, displayId, overview:analysis.overview, outsideIds:analysis.outsideTrainingRange[sensorRun.split]};
-    const content = [window.RG3Cases.build(args), window.RG3Explain.factors(args), window.RG3Explain.limits(args)];
-    content[0].evidence += maskedPhotoEvidence(sensorRun.split,displayId);
-    content[2].evidence += compareSplits(sensorRun,imageRun);
-    root.innerHTML = '<div class="ia-findings">'+sections.map((section,i) => finding(section,content[i])).join("")+'</div>';
-    root.querySelectorAll("details").forEach(el => {el.open = el.dataset.evidence === evidence;});
+    const content = window.RG3Explain.factors(args);
+    card.querySelector(".ia-answer").innerHTML = content.answer;
+    card.querySelector(".ia-evidence").innerHTML = content.evidence +
+      window.RG3Cases.conditionEvidence(args) + window.RG3Explain.conditionEvidence(args) +
+      maskedPhotoEvidence(sensorRun.split,displayId) + compareSplits(sensorRun,imageRun);
   }
   window.RG3Analysis = {render, evidenceKeys: [...sections.map(([key]) => key), "products"]};
 })();

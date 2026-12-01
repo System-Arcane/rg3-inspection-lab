@@ -167,37 +167,23 @@
     }
     return {path: path.join(" "), auc};
   }
+  window.RG3Roc = empiricalRoc;
 
-  function drawRoc(textMode, selected) {
-    const peers = (textMode ? sensor : vision).runs.filter(r => r.split === selected.split &&
-      (!textMode || r.imputer === selected.imputer));
-    const names = textMode ? textModels : imageModels;
-    const lines = $("roc-lines"), legend = $("roc-legend");
-    lines.replaceChildren();
-    legend.replaceChildren();
-    for (const run of peers) {
-      const roc = empiricalRoc(run);
-      const name = names[run.model];
-      const label = element("span", "roc-key", name + " " + (roc ? roc.auc.toFixed(3) : "—"));
-      label.dataset.model = run.model;
-      label.dataset.selected = String(run === selected);
-      label.title = name + (roc ? " · ROC AUC " + roc.auc.toFixed(3) : " · 양품과 불량이 모두 있어야 계산할 수 있습니다.");
-      legend.append(label);
-      if (!roc) continue;
-      const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      line.setAttribute("d", roc.path);
-      line.dataset.model = run.model;
-      line.dataset.selected = String(run === selected);
-      if (run === selected) lines.append(line);
-      else lines.prepend(line);
-    }
+  function drawRoc(run, name) {
+    const roc = empiricalRoc(run);
+    const line = $("roc-line"), label = $("roc-value");
+    line.dataset.model = run.model;
+    label.dataset.model = run.model;
+    line.setAttribute("d", roc ? roc.path : "");
+    label.textContent = name + " " + (roc ? roc.auc.toFixed(3) : "—");
+    label.title = roc ? "ROC 곡선 아래 면적" : "시험 제품에 양품과 불량이 모두 있어야 계산할 수 있습니다.";
   }
 
   function renderScores(textMode, run) {
     const name = (textMode ? textModels : imageModels)[run.model];
     $("sensor-matrix").hidden = !textMode;
     $("vision-matrix").hidden = textMode;
-    if (textMode) drawTextMatrix(); else drawImageComparison();
+    drawAccuracyMatrix(textMode, run);
     $("score-model-name").textContent = (textMode ? "텍스트 " : "이미지 ") + name;
     $("summary-imputer").textContent = textMode ? imputers[run.imputer] : "해당 없음";
     $("summary-split").textContent = splits[run.split];
@@ -218,7 +204,7 @@
       formulaRows.push(row);
     }
     $("metric-formula").replaceChildren(...formulaRows);
-    drawRoc(textMode, run);
+    drawRoc(run, name);
   }
   function renderModels() {
     const textMode = state.view === "text";
@@ -239,44 +225,38 @@
       (textMode ? "" : " · 사진별 예측과 제품의 PassOrFail 대조");
     renderScores(textMode, run);
   }
-  function drawTextMatrix() {
+  function drawAccuracyMatrix(textMode, selected) {
+    const container = $(textMode ? "sensor-matrix" : "vision-matrix");
+    const models = textMode ? textModels : imageModels;
     const table = element("table", "score-table");
     const head = table.createTHead().insertRow();
-    ["결측치 처리", ...Object.values(textModels)].forEach(label => {
+    [textMode ? "결측치 처리" : "추출 방식", ...Object.values(models)].forEach(label => {
       const th = element("th", "", label); th.scope = "col"; head.append(th);
     });
     const body = table.createTBody();
-    Object.entries(imputers).forEach(([im, label]) => {
+    Object.entries(textMode ? imputers : splits).forEach(([key, label]) => {
       const row = body.insertRow();
       const th = element("th", "", label); th.scope = "row"; row.append(th);
-      Object.entries(textModels).forEach(([model, name]) => {
-        const run = sensor.runs.find(r => r.split === state.split && r.model === model && r.imputer === im);
+      Object.entries(models).forEach(([model, name]) => {
+        const run = textMode
+          ? sensor.runs.find(r => r.split === selected.split && r.imputer === key && r.model === model)
+          : vision.runs.find(r => r.split === key && r.model === model);
         const {value, ratio} = metricValue(run, "accuracy");
         const cell = button(label + " · " + name + " · " + metrics.accuracy.name + " " + value, value, () => {
-          state.imputer = im; state.model = model; chooseCondition();
-          $("sensor-matrix").querySelector('[aria-pressed="true"]').focus({preventScroll:true});
-        }, state.imputer === im && state.model === model);
+          if (textMode) {
+            state.imputer = run.imputer; state.model = run.model;
+          } else {
+            state.split = run.split; state.image = run.model;
+          }
+          chooseCondition();
+          container.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+        }, run === selected);
         cell.style.setProperty("--progress", (100 * ratio) + "%");
         cell.className = "score-cell";
         row.insertCell().append(cell);
       });
     });
-    $("sensor-matrix").replaceChildren(table);
-  }
-  function drawImageComparison() {
-    $("vision-matrix").replaceChildren(...Object.entries(imageModels).map(([model, label]) => {
-      const run = vision.runs.find(r => r.split === state.split && r.model === model);
-      const {value, ratio} = metricValue(run, "accuracy");
-      const b = button(label + " · " + metrics.accuracy.name + " " + value, "", () => {
-        state.image = model; chooseCondition();
-        $("vision-matrix").querySelector('[aria-pressed="true"]').focus({preventScroll:true});
-      }, state.image === model);
-      b.className = "image-score";
-      const bar = element("i", "score-bar");
-      bar.style.setProperty("--progress", 100 * ratio + "%");
-      b.append(element("strong", "", label), bar, element("b", "", value));
-      return b;
-    }));
+    container.replaceChildren(table);
   }
   function renderMatchMap() {
     const actual = rows.filter(r => r.truth);
@@ -436,6 +416,13 @@
     if (view === "analysis") {
       window.RG3Analysis.render({sensorRun: sr(), imageRun: vr(), displayId, evidence: analysisEvidence});
       if ($("case-evidence").open) renderProducts();
+    }
+    const controls = $("conditions");
+    if (paired) {
+      const slot = $(analysisEvidence === "products" ? "product-conditions-slot" : "analysis-conditions-slot");
+      if (controls.parentElement !== slot) slot.append(controls);
+    } else if (controls.parentElement !== $("workspace")) {
+      document.querySelector("#workspace > .view-heading").after(controls);
     }
     window.RG3Line?.setContext({active: view === "line", pipeline: pipeline(), run: sr(), split: state.split, displayId});
   }

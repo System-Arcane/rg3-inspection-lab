@@ -122,7 +122,7 @@
     return {answer,evidence:importance+ranges+pairEvidence+thresholdEvidence+image};
   }
 
-  function limits({model,sensorRun,overview,outsideIds}) {
+  function conditionEvidence({model,sensorRun,outsideIds}) {
     const current=model.counts, other=model.secondaryAdvisory, next=other.test;
     const defects=current.tp+current.fn, goods=current.tn+current.fp;
     const detected=next.tp-current.tp, alarms=next.fp-current.fp;
@@ -141,31 +141,35 @@
     }
     const outside=new Set(outsideIds);
     const outsideFail=sensorRun.ids.filter((id,i)=>outside.has(id) && sensorRun.truth[i]).length;
-    const trainBad=overview.fail-defects, trainGood=overview.pass-goods;
-    const answer='<dl class="ia-points"><div><dt>예측의 한계</dt><dd><strong>최대 압력은 알지만, 언제 어디서 덜 채워졌는지는 모릅니다.</strong>'+
-      '<span class="ia-why">텍스트 모델은 제품 한 개를 측정값 24개로만 봅니다. 충진 중 압력 변화나 금형 끝부분의 상태가 기록되지 않아 국소적인 미성형을 놓칠 수 있습니다.</span></dd></div>'+
-      '<div><dt>개선 방향</dt><dd><strong>① 현재 모델 개선</strong><span class="ia-why">다른 생산일의 실제 불량을 모으고, 검증에서 SMOTE 비율과 경보 기준을 조정합니다.</span>'+
-      '<strong>② 오토인코더 실험</strong><span class="ia-why">양품의 공정 패턴만 학습해, 그 패턴에서 벗어난 제품을 찾습니다.</span></dd></div></dl>';
-    const improve=slide("현재 모델을 어떻게 개선할까?",
-      '<p><strong>입력 보강</strong>　압력이 변한 시점과 지속시간을 구분할 수 있도록 충진 중 압력 곡선을 제품 ID에 연결합니다. 같은 모델에서 기존 24개 측정값만 쓴 경우와 비교합니다.</p>'+
-      '<p><strong>불량 사례 확보</strong>　이번 분할에서 실제 학습 제품은 양품 '+trainGood+'개, 불량 '+trainBad+'개입니다. 현재 SMOTE는 양품과 불량을 1:1까지 맞춥니다. 기존 불량 사이를 보간해도 관찰한 불량 유형은 늘지 않으므로 다른 생산일의 미성형·가스·초기허용불량을 추가 수집합니다.</p>'+
-      '<p><strong>재검증</strong>　학습에서 불량 보강 비율을 바꾸고 검증 제품에서 허용할 양품 오답률에 맞춰 판정 기준을 정합니다. 이후 새 생산일에서도 같은 오답률로 불량 정답이 늘어나는지 확인합니다. 이미지 모델은 실제 검사 사진으로도 따로 검증합니다.</p>');
     const rangeCheck=slide("학습 범위를 벗어난 제품",
       '<p>학습 제품에서 센서별 최솟값과 최댓값을 구했습니다. 시험 제품의 실제 측정값이 한 항목이라도 이 범위를 벗어나면 제품을 한 번만 셌습니다. 빈칸을 채운 값과 SMOTE로 만든 제품은 제외했습니다.</p>'+
       table("센서값이 학습 범위 밖인 시험 제품",["구분","실제 양품","실제 불량"],[
         ["학습 범위 밖",outside.size-outsideFail,outsideFail],["전체 시험 제품",goods,defects]
       ])+'<p>양불은 외관검사 기록을 기준으로 셌습니다. SMOTE로 늘린 표본은 기존 불량에서 만든 값이므로, 실제로 관찰한 불량의 종류는 늘어나지 않습니다.</p>');
-    const autoencoder=slide("오토인코더를 어떻게 검증할까?",
-      '<p><strong>학습</strong>　과거 생산일의 양품만 사용합니다. 학습 양품으로 결측 대치와 표준화를 한 뒤, 오토인코더가 24개 센서값을 압축하고 다시 복원하도록 학습합니다.</p>'+
-      '<p><strong>판정</strong>　입력값과 복원값의 평균 절대 차이가 크면 검사 대상으로 표시합니다. 검증 제품에서 허용할 양품 오경보율을 정하고, 이에 맞춰 기존 모델과 오토인코더의 경보 기준을 각각 고정합니다.</p>'+
-      '<p><strong>개선 판정</strong>　새 생산일의 같은 제품에 두 모델을 적용합니다. 양품 오경보를 늘리지 않고 실제 불량을 더 잡으면 개선입니다. 양품처럼 복원되는 불량은 놓칠 수 있어 가스·미성형·초기허용불량별로 확인합니다. <a href="https://www.tensorflow.org/tutorials/generative/autoencoder#third_example_anomaly_detection" target="_blank" rel="noopener noreferrer">정상 데이터로 이상을 탐지하는 예시</a></p>');
     const trial=slide("경보 기준만 바꿔서 해결될까?",'<p><strong>'+outcome+'</strong></p>'+
       table("텍스트 모델의 판정 기준에 따른 결과",["검증에서 기준을 고른 방법","시험 불량 정답","시험 양품 오답"],[
         ['불량 F1 최대',current.tp+'/'+defects+'개',current.fp+'/'+goods+'개'],
         ['불량 '+Math.round(100*other.targetRecall)+'% 이상 검출',next.tp+'/'+defects+'개',next.fp+'/'+goods+'개']
       ])+'<p>기존 예측에 두 기준을 적용한 결과입니다. 두 기준 모두 시험 제품을 보기 전에 학습 자료 안에서 정했습니다.</p>');
-    return {answer,evidence:improve+autoencoder+trial+rangeCheck};
+    return trial+rangeCheck;
   }
 
-  window.RG3Explain={factors,limits};
+  function overviewLimits() {
+    const {overview}=window.RG3_ANALYSIS;
+    const answer='<dl class="ia-points"><div><dt>예측의 한계</dt><dd><strong>최대 압력은 알지만, 언제 어디서 덜 채워졌는지는 모릅니다.</strong>'+
+      '<span class="ia-why">텍스트 모델은 제품 한 개를 측정값 24개로만 봅니다. 충진 중 압력 변화나 금형 끝부분의 상태가 기록되지 않아 국소적인 미성형을 놓칠 수 있습니다.</span></dd></div>'+
+      '<div><dt>개선 방향</dt><dd><strong>① 현재 모델 개선</strong><span class="ia-why">다른 생산일의 실제 불량을 모으고, 검증에서 SMOTE 비율과 경보 기준을 조정합니다.</span>'+
+      '<strong>② 오토인코더 실험</strong><span class="ia-why">양품의 공정 패턴만 학습해, 그 패턴에서 벗어난 제품을 찾습니다.</span></dd></div></dl>';
+    const improve=slide("현재 모델을 어떻게 개선할까?",
+      '<p><strong>입력 보강</strong>　충진 중 압력 곡선을 제품 ID에 연결해 압력이 변한 시점과 지속시간을 기록합니다. 기존 24개 측정값만 쓴 모델과 같은 시험 제품으로 비교합니다.</p>'+
+      '<p><strong>불량 사례 확보</strong>　전체 '+overview.total+'개 제품 중 실제 불량은 '+overview.fail+'개입니다. SMOTE로 학습용 불량을 양품 수까지 늘려도 실제로 관찰한 불량 유형은 늘지 않습니다. 다른 생산일의 미성형·가스·초기허용불량을 추가하고, 이미지 모델은 실제 검사 사진으로도 검증합니다.</p>'+
+      '<p><strong>다른 생산일에서 검증</strong>　학습 자료에서 불량 보강 비율을 바꿔 보고, 별도 검증 제품에서 현장이 허용하는 양품 오답률에 맞춰 판정 기준을 정합니다. 그 기준을 새 생산일에 그대로 적용해 불량을 더 잡는지 확인합니다.</p>');
+    const autoencoder=slide("오토인코더를 어떻게 검증할까?",
+      '<p><strong>학습</strong>　과거 생산일의 양품만 사용합니다. 학습 양품으로 결측 대치와 표준화를 한 뒤, 오토인코더가 24개 센서값을 압축하고 다시 복원하도록 학습합니다.</p>'+
+      '<p><strong>판정</strong>　입력값과 복원값의 평균 절대 차이가 크면 검사 대상으로 표시합니다. 검증 제품에서 허용할 양품 오경보율을 정하고, 이에 맞춰 기존 모델과 오토인코더의 경보 기준을 각각 고정합니다.</p>'+
+      '<p><strong>개선 판정</strong>　새 생산일의 같은 제품에 두 모델을 적용합니다. 양품 오경보를 늘리지 않고 실제 불량을 더 잡으면 개선입니다. 양품처럼 복원되는 불량은 놓칠 수 있어 가스·미성형·초기허용불량별로 확인합니다. <a href="https://www.tensorflow.org/tutorials/generative/autoencoder#third_example_anomaly_detection" target="_blank" rel="noopener noreferrer">정상 데이터로 이상을 탐지하는 예시</a></p>');
+    return {answer,evidence:improve+autoencoder};
+  }
+
+  window.RG3Explain={factors,overviewLimits,conditionEvidence};
 })();
