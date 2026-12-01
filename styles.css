@@ -10,3 +10,12 @@
 .mastphoto figcaption{background:rgba(255,255,255,.86);padding:0 5px;border-radius:3px}
 .matrix-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}.matrix-actions .soft-btn{min-height:37px;padding:5px 11px}.paired-bars{margin:0 0 12px}.detection-band{display:flex;height:8px;border-radius:6px;overflow:hidden;background:#d4dee7}.detection-band span+span{border-left:2px solid var(--paper)}.both{background:#3156a3}.sensor-only{background:#6899ed}.image-only{background:#168781}.neither{background:#b7c1cd}.band-key{display:flex;align-items:center;gap:17px;flex-wrap:wrap;margin-top:6px;color:var(--muted);font-size:11px}.band-key>span{display:inline-flex;gap:5px;align-items:center}.band-key i{width:7px;height:7px;border-radius:1px}footer a{color:#315b86;font-weight:700;text-decoration:none}footer a:hover{text-decoration:underline}
 @media(max-width:650px){.matrix-actions{justify-content:flex-end;align-items:end;gap:3px;flex-direction:column}.matrix-actions .soft-btn{min-height:30px;font-size:11px}.band-key{gap:5px 11px}footer{gap:8px;flex-wrap:wrap}footer>span{flex-basis:100%;order:3}}
+@media (prefers-reduced-motion: no-preference) {
+  #live-fill { transition: width 180ms ease-out; }
+  #threshold-mark { transition: left 180ms ease-out; }
+  #sensor-matrix tbody, #vision-matrix .vision-list { animation: matrix-enter 180ms ease-out; }
+  @keyframes matrix-enter {
+    from { opacity: .76; transform: translateY(2px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
