@@ -33,7 +33,7 @@ def build():
     helpers = (ROOT / "build_dashboard.py").read_text(encoding="utf-8")
     helpers = helpers[helpers.index("import argparse"):helpers.index("def copy_static_assets(")]
     pieces = [
-        '"""AI 응용제조 3팀. RG3 우측 몰딩 텍스트 36조합·이미지 6조합을 학습해 발표 HTML을 만든다.\n\n'
+        '"""AI 응용제조 4조. RG3 우측 몰딩 텍스트 36조합·이미지 6조합을 학습해 발표 HTML을 만든다.\n\n'
         '실행: python rg3_experiment.py --dataset "팀프로젝트 자료" --output "발표사이트"\n'
         '필요 패키지: numpy pandas scikit-learn scipy torch Pillow threadpoolctl\n'
         '웹 화면 리소스만 파일 끝에 압축되어 있다. 두 모델의 실제 Python 학습 코드는 아래에 있다.\n"""\n',
