@@ -17,6 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 OFFLINE = "발표용_오프라인.html"
+EXPERIMENT_ZIP = "downloads/rg3-team4.zip"
 
 
 def prepare_v6(raw_path, target):
@@ -215,6 +216,9 @@ def offline_html(site):
 
     page = re.sub(r"""<link\b[^>]*?href=["'](?P<path>[^"'?#]+\.css)(?:\?[^"']*)?["'][^>]*>""", stylesheet, page, flags=re.I)
     page = local_assets(page)
+    if (site / EXPERIMENT_ZIP).is_file():
+        page = re.sub(r'href="[^"]*/' + re.escape(EXPERIMENT_ZIP) + r'"',
+                      lambda _: 'href="' + data_url(EXPERIMENT_ZIP) + '"', page)
     if (site / "rg3_experiment.py").is_file():
         page = re.sub(r'href="rg3_experiment\.py(?:\?[^"]*)?"',
                       lambda _: 'href="' + data_url("rg3_experiment.py") + '"', page)
@@ -229,6 +233,9 @@ def copy_static_assets(source, site):
         return
     for path in static_page_files(source):
         shutil.copy2(path, site / path.name)
+    if (source / EXPERIMENT_ZIP).is_file():
+        (site / EXPERIMENT_ZIP).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source / EXPERIMENT_ZIP, site / EXPERIMENT_ZIP)
     if (source / "rg3_experiment.py").is_file():
         shutil.copy2(source / "rg3_experiment.py", site / "rg3_experiment.py")
     asset_dir = source / "assets"
